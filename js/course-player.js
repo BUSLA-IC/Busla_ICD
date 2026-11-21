@@ -1,4 +1,4 @@
-import { supabase } from './supabase-config.js';
+import { supabase, markNavigating, shouldSuppressFetchError, formatErrorMessage } from './supabase-config.js';
 import {
     mergeCurriculumLinks,
     buildCoursePlayerStructure,
@@ -103,7 +103,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         courseId = null;
         currentTaskId = null;
     } else {
-        courseId = cleanParam(urlParams.get('id'));
+        courseId = cleanParam(urlParams.get('id')) || cleanParam(urlParams.get('course'));
         currentTaskId = cleanParam(urlParams.get('task_id'));
     }
 
@@ -123,7 +123,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
             }
         } catch (err) {
-            console.warn("Could not resolve course from task:", err);
+            if (!shouldSuppressFetchError(err)) {
+                console.warn("Could not resolve course from task:", formatErrorMessage(err));
+            }
         }
     }
 
@@ -132,7 +134,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (!courseId && !isPreview && !isDocMode) {
         showToast("Task or course parameter is invalid", "warning");
-        setTimeout(() => window.location.href = "student-dash.html", 2000);
+        setTimeout(() => {
+            markNavigating();
+            window.location.href = "student-dash.html";
+        }, 2000);
         return;
     }
 
@@ -343,6 +348,7 @@ async function initPlayer() {
     try {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) {
+            markNavigating();
             window.location.href = "auth.html";
             return;
         }
@@ -605,8 +611,10 @@ async function initPlayer() {
         }
 
     } catch (err) {
-        console.error("Initialization Error:", err);
-        showToast("Error loading course data", "error");
+        if (!shouldSuppressFetchError(err)) {
+            console.error("Initialization Error:", formatErrorMessage(err));
+            showToast("Error loading course data", "error");
+        }
     }
 }
 

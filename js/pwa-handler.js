@@ -119,7 +119,7 @@
             isRefreshing = true;
 
             showToastNotification({
-                icon: 'fas fa-sync-alt fa-spin text-teal-400',
+                icon: 'fas fa-sync-alt fa-spin text-b-primary',
                 title: 'New Update Available',
                 desc: 'The latest version of ZDC has been downloaded. Applying now...'
             });

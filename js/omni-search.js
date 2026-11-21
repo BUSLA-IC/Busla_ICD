@@ -230,7 +230,7 @@
                         icon: 'fas fa-graduation-cap',
                         title: c.title,
                         subtitle: c.description || 'Specialized engineering course',
-                        url: `${pathPrefix}pages/course-player.html?course=${encodeURIComponent(c.course_id)}`,
+                        url: `${pathPrefix}pages/course-player.html?id=${encodeURIComponent(c.course_id)}`,
                         tags: [c.type || '', 'course', 'training']
                     });
                 });
@@ -263,7 +263,7 @@
                         icon: icon,
                         title: m.title,
                         subtitle: `${m.duration ? `${m.duration} min • ` : ''}${m.base_xp ? `${m.base_xp} XP` : 'Lesson'}`,
-                        url: `${pathPrefix}pages/course-player.html?course=${encodeURIComponent(m.course_id)}&content=${encodeURIComponent(m.content_id)}`,
+                        url: `${pathPrefix}pages/course-player.html?id=${encodeURIComponent(m.course_id)}&content=${encodeURIComponent(m.content_id)}`,
                         tags: [m.type, 'lesson', 'content']
                     });
                 });
@@ -326,7 +326,10 @@
 
             isIndexLoaded = true;
         } catch (err) {
-            console.error("Omni-Search: Error populating index", err);
+            const msg = String(err?.message || err || '').toLowerCase();
+            if (!msg.includes('failed to fetch') && err?.name !== 'AbortError') {
+                console.error("Omni-Search: Error populating index", err?.message || err);
+            }
         } finally {
             isIndexLoading = false;
         }
@@ -801,11 +804,14 @@
             });
         });
 
-        // Preload index in idle time for instant response
-        if ('requestIdleCallback' in window) {
-            window.requestIdleCallback(() => buildIndex());
-        } else {
-            setTimeout(() => buildIndex(), 1500);
+        // Preload index only on public pages (avoid aborted fetches during auth redirects on portal pages)
+        const isAuthGatedPage = /\/(student-dash|leader-dash|admin-dash|create-team|team-join|reset-password|auth)\.html/i.test(loc);
+        if (!isAuthGatedPage) {
+            if ('requestIdleCallback' in window) {
+                window.requestIdleCallback(() => buildIndex());
+            } else {
+                setTimeout(() => buildIndex(), 1500);
+            }
         }
     });
 

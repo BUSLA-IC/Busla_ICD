@@ -6,6 +6,21 @@
 
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
 import { CONFIG } from './config.js';
+import {
+    createResilientFetch,
+    shouldSuppressFetchError,
+    formatErrorMessage,
+    markNavigating,
+    isPageUnloading,
+} from './fetch-resilience-core.js';
+
+export { shouldSuppressFetchError, formatErrorMessage, markNavigating, isPageUnloading };
+
+const resilientFetch = createResilientFetch(
+    (...args) => fetch(...args),
+    { retryDelayMs: 250, maxRetries: 1 }
+);
+
 // ============================================================================
 // 1. CONFIGURATION
 // ============================================================================
@@ -18,6 +33,9 @@ const SUPABASE_ANON_KEY = CONFIG.SUPABASE.ANON_KEY;
  * Global Supabase Client Instance
  */
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: {
+        fetch: resilientFetch
+    },
     auth: {
         persistSession: true,
         autoRefreshToken: true,
@@ -48,11 +66,14 @@ async function handleRequest(request) {
         if (error) throw error;
         return { success: true, data, error: null };
     } catch (err) {
-        console.error("Supabase Error:", err.message || err);
+        const msg = formatErrorMessage(err);
+        if (!shouldSuppressFetchError(err)) {
+            console.error("Supabase Error:", msg);
+        }
         return { 
             success: false, 
             data: null, 
-            error: err.message || "An unexpected error occurred." 
+            error: msg 
         };
     }
 }
@@ -116,44 +137,50 @@ export const AuthService = {
             } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
                 const user = session?.user;
                 if (user) {
-                    // 1. Check whether user already has a profile
-                    const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
+                    try {
+                        // 1. Check whether user already has a profile
+                        const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
 
-                    if (!profile) {
-                        // 2. Check accepted admin applications before defaulting to student
-                        const { data: acceptedApp } = await supabase.from('admin_applications')
-                            .select('*')
-                            .eq('email', user.email)
-                            .eq('application_status', 'accepted')
-                            .maybeSingle();
+                        if (!profile) {
+                            // 2. Check accepted admin applications before defaulting to student
+                            const { data: acceptedApp } = await supabase.from('admin_applications')
+                                .select('*')
+                                .eq('email', user.email)
+                                .eq('application_status', 'accepted')
+                                .maybeSingle();
 
-                        if (acceptedApp) {
-                            await supabase.from('profiles').insert([{
-                                id: user.id,
-                                email: acceptedApp.email,
-                                full_name: acceptedApp.full_name,
-                                role: acceptedApp.role || 'admin',
-                                university: acceptedApp.university,
-                                faculty: acceptedApp.faculty,
-                                department: acceptedApp.department,
-                                governorate: acceptedApp.governorate,
-                                academic_year: acceptedApp.academic_year,
-                                track: acceptedApp.track
-                            }]);
+                            if (acceptedApp) {
+                                await supabase.from('profiles').insert([{
+                                    id: user.id,
+                                    email: acceptedApp.email,
+                                    full_name: acceptedApp.full_name,
+                                    role: acceptedApp.role || 'admin',
+                                    university: acceptedApp.university,
+                                    faculty: acceptedApp.faculty,
+                                    department: acceptedApp.department,
+                                    governorate: acceptedApp.governorate,
+                                    academic_year: acceptedApp.academic_year,
+                                    track: acceptedApp.track
+                                }]);
 
-                            if (acceptedApp.custom_permissions && acceptedApp.custom_permissions.length > 0) {
-                                const insertRows = acceptedApp.custom_permissions.map(permId => ({
-                                    admin_id: user.id,
-                                    permission_id: permId
-                                }));
-                                await supabase.from('admin_permissions').upsert(insertRows, { onConflict: 'admin_id,permission_id' });
+                                if (acceptedApp.custom_permissions && acceptedApp.custom_permissions.length > 0) {
+                                    const insertRows = acceptedApp.custom_permissions.map(permId => ({
+                                        admin_id: user.id,
+                                        permission_id: permId
+                                    }));
+                                    await supabase.from('admin_permissions').upsert(insertRows, { onConflict: 'admin_id,permission_id' });
+                                }
+                            } else {
+                                await supabase.from('profiles').insert([{
+                                    id: user.id,
+                                    email: user.email,
+                                    role: 'student'
+                                }]);
                             }
-                        } else {
-                            await supabase.from('profiles').insert([{
-                                id: user.id,
-                                email: user.email,
-                                role: 'student'
-                            }]);
+                        }
+                    } catch (err) {
+                        if (!shouldSuppressFetchError(err)) {
+                            console.warn("Auth state profile sync error:", formatErrorMessage(err));
                         }
                     }
                 }

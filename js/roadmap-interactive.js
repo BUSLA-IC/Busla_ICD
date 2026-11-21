@@ -1,4 +1,4 @@
-import { supabase } from './supabase-config.js';
+import { supabase, shouldSuppressFetchError, formatErrorMessage } from './supabase-config.js';
 import { mergeCurriculumLinks, getAttachmentsForTarget } from './curriculum-links-core.js';
 import { fetchAllCurriculumLinks } from './curriculum-links-service.js';
 import { computeRoadmapLayout, buildRoadmapEdgeGeometry } from './roadmap-layout-core.js';
@@ -85,7 +85,9 @@ export async function initInteractiveRoadmap(role = 'student') {
                     tracks.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
             }
         } catch (e) {
-            console.error("Error populating track selector:", e);
+            if (!shouldSuppressFetchError(e)) {
+                console.error("Error populating track selector:", formatErrorMessage(e));
+            }
         }
     }
 
@@ -470,7 +472,9 @@ async function fetchGraphData(trackId) {
             links: mergedLinks,
         };
     } catch (e) {
-        console.error("Error fetching graph data:", e);
+        if (!shouldSuppressFetchError(e)) {
+            console.error("Error fetching graph data:", formatErrorMessage(e));
+        }
         return null;
     }
 }

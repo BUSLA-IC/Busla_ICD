@@ -4,16 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ZDC | Zagazig Digital Community — Digital IC Design Platform</title>
-    <meta name="description" content="ZDC (Zagazig Digital Community) is an engineering learning platform for Digital IC Design, ASIC Flow, FPGA, RTL Design, and Functional Verification.">
-    <meta name="keywords" content="ZDC, Zagazig Digital Community, Digital IC Design, VLSI, ASIC, FPGA, SystemVerilog, UVM, RTL, Physical Design, RISC-V">
+    <meta name="description" content="ZDC is a dynamic and vibrant center dedicated to the fascinating field of digital IC design. Non-profit electronics organisation in Zagazig, Sharkia, Egypt.">
+    <meta name="keywords" content="ZDC, Zagazig Digital Community, Digital IC Design, VLSI, ASIC, FPGA, SystemVerilog, UVM, RTL, Physical Design, RISC-V, Zagazig, Sharkia, Egypt">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="ZDC — Zagazig Digital Community">
     <meta property="og:title" content="ZDC | Zagazig Digital Community — Digital IC Design Platform">
-    <meta property="og:description" content="Structured academic roadmaps, hands-on projects, EDA tools, scientific references, and industry mentor insights for Digital IC Design engineers.">
+    <meta property="og:description" content="ZDC is a dynamic and vibrant center dedicated to the fascinating field of digital IC design. Non-profit electronics organisation based in Zagazig, Sharkia, Egypt.">
     <meta property="og:image" content="assets/icons/zdc-icon-512.png">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="ZDC | Zagazig Digital Community">
-    <meta name="twitter:description" content="Master Digital IC Design with structured roadmaps, courses, EDA tools, and community mentorship.">
+    <meta name="twitter:description" content="ZDC is a dynamic and vibrant center dedicated to the fascinating field of digital IC design.">
     <meta name="twitter:image" content="assets/icons/zdc-icon-512.png">
 
     <link rel="icon" type="image/png" href="assets/icons/zdc-icon-192.png">
@@ -34,11 +34,27 @@
       "alternateName": "ZDC",
       "applicationCategory": "EducationalApplication",
       "operatingSystem": "Web",
-      "description": "Engineering community and learning platform for Digital IC Design, ASIC Flow, FPGA, RTL Design, and Verification."
+      "description": "ZDC is a dynamic and vibrant center dedicated to the fascinating field of digital IC design.",
+      "publisher": {
+        "@type": "NGO",
+        "name": "ZDC — Zagazig Digital Community",
+        "description": "ZDC is a dynamic and vibrant center dedicated to the fascinating field of digital IC design.",
+        "email": "zagazigdigitalcommunity@gmail.com",
+        "sameAs": [
+          "https://www.linkedin.com/company/zdc-zagazig-digital-community/",
+          "https://github.com/ZDC-org"
+        ],
+        "address": {
+          "@type": "PostalAddress",
+          "addressLocality": "Zagazig",
+          "addressRegion": "Sharkia",
+          "addressCountry": "EG"
+        }
+      }
     }
     </script>
 
-    <link rel="stylesheet" href="css/tailwind.min.css">
+    <link rel="stylesheet" href="css/tailwind.min.css?v=2.5.0">
     <script src="js/custom-dialogs.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -173,6 +189,7 @@
                 <a href="#tools" class="nav-link">Tools</a>
                 <a href="#references" class="nav-link">Library</a>
                 <a href="#courses" class="nav-link">Courses</a>
+                <a href="pages/about.html" class="nav-link">About</a>
             </div>
 
             <!-- Controls & Auth Section -->
@@ -287,6 +304,15 @@
                 </span>
                 <i class="fas fa-chevron-right text-[10px] text-gray-500 group-hover:text-teal-400 transition-colors"></i>
             </a>
+            <a href="pages/about.html" class="mobile-nav-link flex items-center justify-between px-3.5 py-2.5 rounded-xl hover:bg-white/5 text-gray-300 hover:text-teal-300 transition-colors group">
+                <span class="flex items-center gap-3">
+                    <div class="w-7 h-7 rounded-lg bg-teal-500/10 flex items-center justify-center text-teal-400 text-xs">
+                        <i class="fas fa-users"></i>
+                    </div>
+                    <span class="text-xs sm:text-sm font-bold">About, Vision &amp; Board</span>
+                </span>
+                <i class="fas fa-chevron-right text-[10px] text-gray-500 group-hover:text-teal-400 transition-colors"></i>
+            </a>
         </div>
     </div>
 
@@ -296,7 +322,7 @@
             <header id="hero" class="min-h-screen flex items-center justify-center pt-16 sm:pt-24 pb-8 sm:pb-12 relative overflow-hidden">
                 <div class="container mx-auto px-2.5 sm:px-6 grid lg:grid-cols-2 gap-8 lg:gap-16 items-center relative z-10">
 
-                    <div class="space-y-5 sm:space-y-7 glass-panel p-6 sm:p-9 rounded-2xl bg-b-surface border border-b-border shadow-2xl text-center lg:text-left animate-float">
+                    <div class="space-y-5 sm:space-y-7 glass-panel p-5 sm:p-9 rounded-2xl bg-b-surface border border-b-border shadow-2xl text-center lg:text-left animate-float min-w-0 w-full">
                         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-b-surface-card border border-b-border text-b-primary text-xs sm:text-sm font-mono uppercase tracking-[0.18em]">
                             <i class="fas fa-microchip text-b-primary"></i>
                             <span>Zagazig Digital Community</span>
@@ -307,7 +333,7 @@
                             <span>Digital IC Design</span>
                         </h1>
 
-                        <p class="text-sm sm:text-lg text-gray-400 max-w-xl leading-relaxed mx-auto lg:mx-0 border-l-4 border-b-primary pl-3.5 sm:pl-4">
+                        <p class="text-sm sm:text-lg text-gray-400 max-w-xl leading-relaxed mx-auto lg:mx-0">
                             ZDC brings together structured academic tracks, practical RTL and verification projects, EDA tooling, and industry mentorship in one unified engineering workspace.
                         </p>
 
@@ -321,6 +347,66 @@
                                 <span>Explore Roadmap</span>
                             </a>
                         </div>
+
+                        <div class="pt-4 border-t border-b-border min-w-0 w-full">
+                            <div
+                                id="home-hero-tabs"
+                                role="tablist"
+                                aria-label="Explore ZDC community sections"
+                                data-scroll-on-click="true"
+                                class="zdc-tab-rail zdc-tab-rail--hero mx-auto lg:mx-0"
+                            >
+                                <span class="zdc-tab-indicator" data-tab-indicator aria-hidden="true"></span>
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    id="hero-tab-about"
+                                    aria-controls="home-about"
+                                    aria-selected="true"
+                                    data-tab-target="home-about"
+                                    class="zdc-tab-btn is-active"
+                                >
+                                    <i class="fas fa-microchip" aria-hidden="true"></i>
+                                    <span>About ZDC</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    id="hero-tab-vision"
+                                    aria-controls="home-vision"
+                                    aria-selected="false"
+                                    data-tab-target="home-vision"
+                                    class="zdc-tab-btn"
+                                >
+                                    <i class="fas fa-compass" aria-hidden="true"></i>
+                                    <span>Vision &amp; Mission</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    id="hero-tab-board"
+                                    aria-controls="home-board"
+                                    aria-selected="false"
+                                    data-tab-target="home-board"
+                                    class="zdc-tab-btn"
+                                >
+                                    <i class="fas fa-users" aria-hidden="true"></i>
+                                    <span>Executive Board</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    id="hero-tab-committees"
+                                    aria-controls="home-committees"
+                                    aria-selected="false"
+                                    data-tab-target="home-committees"
+                                    class="zdc-tab-btn"
+                                >
+                                    <i class="fas fa-sitemap" aria-hidden="true"></i>
+                                    <span>Committees</span>
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="hidden lg:flex justify-center relative">
@@ -329,6 +415,227 @@
                     </div>
                 </div>
             </header>
+
+            <!-- Landing Narrative Container: Tabbed Community Showcase + Join CTA -->
+            <div id="home-community-stage" class="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-20 sm:pb-28 space-y-14 sm:space-y-16 scroll-mt-24">
+
+                <!-- Synchronized Interactive Section Tabs Rail -->
+                <div class="pt-6 border-t border-b-border flex flex-col md:flex-row md:items-center justify-between gap-4 min-w-0">
+                    <div
+                        id="home-community-tabs"
+                        role="tablist"
+                        aria-label="ZDC community overview tabs"
+                        class="zdc-tab-rail"
+                    >
+                        <span class="zdc-tab-indicator" data-tab-indicator aria-hidden="true"></span>
+                        <button
+                            type="button"
+                            role="tab"
+                            id="stage-tab-about"
+                            aria-controls="home-about"
+                            aria-selected="true"
+                            data-tab-target="home-about"
+                            class="zdc-tab-btn is-active"
+                        >
+                            <i class="fas fa-microchip" aria-hidden="true"></i>
+                            <span>About ZDC</span>
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            id="stage-tab-vision"
+                            aria-controls="home-vision"
+                            aria-selected="false"
+                            data-tab-target="home-vision"
+                            class="zdc-tab-btn"
+                        >
+                            <i class="fas fa-compass" aria-hidden="true"></i>
+                            <span>Vision &amp; Mission</span>
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            id="stage-tab-board"
+                            aria-controls="home-board"
+                            aria-selected="false"
+                            data-tab-target="home-board"
+                            class="zdc-tab-btn"
+                        >
+                            <i class="fas fa-users" aria-hidden="true"></i>
+                            <span>Executive Board</span>
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            id="stage-tab-committees"
+                            aria-controls="home-committees"
+                            aria-selected="false"
+                            data-tab-target="home-committees"
+                            class="zdc-tab-btn"
+                        >
+                            <i class="fas fa-sitemap" aria-hidden="true"></i>
+                            <span>Committees</span>
+                        </button>
+                    </div>
+
+                    <a href="pages/about.html" class="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-b-primary hover:text-white transition-colors whitespace-nowrap shrink-0 self-start md:self-auto">
+                        <span>Full Community Profile</span>
+                        <i class="fas fa-arrow-right text-[11px]" aria-hidden="true"></i>
+                    </a>
+                </div>
+
+                <!-- Tab Panels Stage -->
+                <div class="min-h-[420px]">
+                <!-- 01. About ZDC -->
+                <section id="home-about" role="tabpanel" aria-labelledby="stage-tab-about" class="space-y-10">
+                    <div class="max-w-3xl space-y-3">
+                        <p id="home-about-institution" class="text-xs font-mono text-b-muted tracking-wider">
+                            Non-profit organisation · Electronics · Zagazig, Sharkia, Egypt
+                        </p>
+                        <h2 id="home-about-headline" class="text-3xl sm:text-4xl lg:text-5xl font-extrabold font-display tracking-tight leading-tight headline-gradient">
+                            Bridging Academic Foundations and Production Silicon
+                        </h2>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+                        <div class="lg:col-span-7 bg-b-surface border border-b-border rounded-2xl overflow-hidden min-h-[260px] sm:min-h-[340px] relative">
+                            <img
+                                src="src/assets/images/zdc_silicon_editorial_1795293694147.jpg"
+                                alt="Precision silicon microchip wafer resting on a dark engineering workstation"
+                                referrerpolicy="no-referrer"
+                                class="w-full h-full object-cover"
+                            >
+                            <div class="absolute inset-0 bg-gradient-to-t from-[#0D0D0D]/80 via-transparent to-transparent pointer-events-none"></div>
+                            <div class="absolute bottom-4 left-5 right-5 flex items-center justify-between text-xs font-mono text-b-text/90">
+                                <span>Zagazig, Sharkia, Egypt</span>
+                                <span class="text-b-muted">RTL · Verification · FPGA · ASIC</span>
+                            </div>
+                        </div>
+
+                        <div class="lg:col-span-5 bg-b-surface border border-b-border rounded-2xl p-6 sm:p-8 flex flex-col justify-between gap-6">
+                            <div class="space-y-4">
+                                <span class="text-xs font-mono text-b-muted block">01 · About ZDC</span>
+                                <p id="home-about-lead" class="text-base sm:text-lg font-semibold text-white leading-snug">
+                                    ZDC is a dynamic and vibrant center dedicated to the fascinating field of digital IC design.
+                                </p>
+                                <p id="home-about-body" class="text-sm text-b-muted leading-relaxed">
+                                    Based in El Zaqaziq, Sharkia, Egypt, Zagazig Digital Community (ZDC) is a non-profit electronics organisation transforming scattered semiconductor resources into a disciplined, project-driven curriculum spanning RTL design, functional verification, FPGA prototyping, and ASIC implementation.
+                                </p>
+                            </div>
+                            <div class="pt-4 border-t border-b-border flex flex-wrap items-center justify-between gap-3 text-xs text-b-muted">
+                                <div class="flex flex-wrap items-center gap-3">
+                                    <a href="https://www.linkedin.com/company/zdc-zagazig-digital-community/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-b-muted hover:text-white transition-colors whitespace-nowrap">
+                                        <i class="fab fa-linkedin text-b-primary" aria-hidden="true"></i>
+                                        <span>LinkedIn</span>
+                                    </a>
+                                    <span class="text-b-dim" aria-hidden="true">·</span>
+                                    <a href="https://github.com/ZDC-org" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-b-muted hover:text-white transition-colors whitespace-nowrap">
+                                        <i class="fab fa-github text-b-primary" aria-hidden="true"></i>
+                                        <span>GitHub</span>
+                                    </a>
+                                    <span class="text-b-dim" aria-hidden="true">·</span>
+                                    <a href="mailto:zagazigdigitalcommunity@gmail.com" class="inline-flex items-center gap-1.5 text-b-muted hover:text-white transition-colors whitespace-nowrap">
+                                        <i class="fas fa-envelope text-b-primary" aria-hidden="true"></i>
+                                        <span>Contact</span>
+                                    </a>
+                                </div>
+                                <a href="#roadmap" class="font-semibold text-b-primary hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap">
+                                    <span>View Tracks</span>
+                                    <i class="fas fa-arrow-right text-[10px]" aria-hidden="true"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="home-about-pillars" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"></div>
+                </section>
+
+                <!-- 02. Vision, Mission & Core Values -->
+                <section id="home-vision" role="tabpanel" aria-labelledby="stage-tab-vision" hidden class="hidden space-y-8">
+                    <div class="max-w-2xl space-y-2">
+                        <span class="text-xs font-mono text-b-muted block">02 · Purpose &amp; Direction</span>
+                        <h2 id="home-vision-heading" class="text-3xl sm:text-4xl font-extrabold font-display text-white tracking-tight">
+                            Vision, Mission &amp; Core Values
+                        </h2>
+                        <p class="text-sm sm:text-base text-b-muted leading-relaxed">
+                            The long-term horizon and engineering discipline behind every track, project review, and cohort we run.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
+                        <article id="home-vision-card" class="lg:col-span-6 bento-card-featured rounded-2xl p-7 sm:p-9 flex flex-col justify-between"></article>
+                        <article id="home-mission-card" class="lg:col-span-6 bg-b-surface border border-b-border rounded-2xl p-7 sm:p-9 flex flex-col justify-between"></article>
+                    </div>
+
+                    <div id="home-values-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"></div>
+                </section>
+
+                <!-- 03. Executive Board -->
+                <section id="home-board" role="tabpanel" aria-labelledby="stage-tab-board" hidden class="hidden space-y-8">
+                    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+                        <div class="max-w-xl space-y-2">
+                            <span class="text-xs font-mono text-b-muted block">03 · Leadership</span>
+                            <h2 id="home-board-heading" class="text-3xl sm:text-4xl font-extrabold font-display text-white tracking-tight">
+                                Executive Board
+                            </h2>
+                            <p class="text-sm sm:text-base text-b-muted leading-relaxed">
+                                Meet the engineers and student chairs leading ZDC's technical curriculum, data architecture, and squad mentorship.
+                            </p>
+                        </div>
+
+                        <div id="home-board-filters" class="flex flex-wrap lg:flex-nowrap items-center gap-2 shrink-0" role="group" aria-label="Filter Executive Board by department"></div>
+                    </div>
+
+                    <div id="home-board-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+
+                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-4 border-t border-b-border text-xs sm:text-sm text-b-muted">
+                        <span>Looking for our full contributor roster and 30+ academic advisors &amp; industry mentors?</span>
+                        <a href="pages/about.html#advisors" class="inline-flex items-center gap-2 font-semibold text-b-primary hover:text-white transition-colors whitespace-nowrap shrink-0">
+                            <span>View Full Directory &amp; Advisors</span>
+                            <i class="fas fa-arrow-right text-[11px]" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                </section>
+
+                <!-- 04. Engineering Committees -->
+                <section id="home-committees" role="tabpanel" aria-labelledby="stage-tab-committees" hidden class="hidden space-y-8">
+                    <div class="max-w-2xl space-y-2">
+                        <span class="text-xs font-mono text-b-muted block">04 · Organization</span>
+                        <h2 id="home-committees-heading" class="text-3xl sm:text-4xl font-extrabold font-display text-white tracking-tight">
+                            Committees &amp; Working Groups
+                        </h2>
+                        <p class="text-sm sm:text-base text-b-muted leading-relaxed">
+                            Specialized engineering committees maintaining hands-on labs, scientific references, and cohort mentorship across ZDC.
+                        </p>
+                    </div>
+
+                    <div id="home-committees-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+                </section>
+                </div>
+
+                <!-- 05. Join CTA -->
+                <section id="home-cta" aria-labelledby="home-cta-heading" class="bg-b-surface border border-b-border rounded-2xl p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
+                    <div class="max-w-2xl space-y-3">
+                        <span class="text-xs font-mono text-b-muted block">Get Involved</span>
+                        <h2 id="home-cta-heading" class="text-2xl sm:text-3xl font-extrabold font-display text-white tracking-tight">
+                            Start Your Digital IC Track or Contribute to ZDC
+                        </h2>
+                        <p class="text-sm sm:text-base text-b-muted leading-relaxed">
+                            Create a student workspace to track your roadmap progress, join an engineering squad, or apply to help build ZDC's next curriculum release.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 shrink-0">
+                        <a href="pages/auth.html?mode=signup" class="px-6 py-3 rounded-xl bg-b-primary hover:bg-white text-b-bg text-sm font-bold transition-colors inline-flex items-center gap-2 whitespace-nowrap">
+                            <span>Create Account</span>
+                            <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i>
+                        </a>
+                        <a href="admin/html/apply.html" class="px-6 py-3 rounded-xl bg-b-surface-card hover:bg-b-border border border-b-border text-b-text text-sm font-semibold transition-colors whitespace-nowrap">
+                            Apply to Team
+                        </a>
+                    </div>
+                </section>
+
+            </div>
         </div>
 
         <!-- Module: Roadmap -->
@@ -869,6 +1176,21 @@
         </div>
     </div>
 
+    <!-- Community & Executive Board Profile Modal -->
+    <div id="community-profile-modal" role="dialog" aria-modal="true" aria-labelledby="community-profile-modal-title" class="fixed inset-0 z-[620] hidden bg-black/85 backdrop-blur-sm items-center justify-center p-4">
+        <div id="community-profile-dialog" class="bg-b-surface border border-b-border w-full max-w-2xl rounded-2xl shadow-2xl relative max-h-[88vh] overflow-y-auto custom-scroll">
+            <button
+                id="community-profile-close"
+                type="button"
+                aria-label="Close profile dialog"
+                class="absolute top-5 right-5 w-10 h-10 rounded-xl bg-b-surface-card hover:bg-b-primary border border-b-border text-b-text hover:text-b-bg flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-b-primary"
+            >
+                <i class="fas fa-times text-sm" aria-hidden="true"></i>
+            </button>
+            <div id="community-profile-body" class="p-6 sm:p-8"></div>
+        </div>
+    </div>
+
     <!-- Minimal Modern Footer -->
     <footer class="relative bg-b-bg border-t border-b-border text-left">
         <div class="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
@@ -882,7 +1204,7 @@
                         <img src="assets/icons/zdc-icon-192.png" class="w-8 h-8 rounded-lg object-contain shrink-0" alt="ZDC Logo">
                         <div>
                             <span class="text-base font-extrabold font-display text-white tracking-tight">ZDC</span>
-                            <span class="block text-[11px] text-b-muted leading-tight">Zagazig Digital Community</span>
+                            <span class="block text-[11px] text-b-muted leading-tight">Zagazig Digital Community · Non-profit · Electronics</span>
                         </div>
                     </a>
                 </div>
@@ -899,16 +1221,16 @@
 
                 <!-- Minimal Social Icons -->
                 <div class="flex items-center gap-2 shrink-0">
-                    <a href="https://www.linkedin.com" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" class="w-8 h-8 rounded-lg bg-b-surface hover:bg-b-primary border border-b-border hover:border-b-primary text-b-muted hover:text-b-bg flex items-center justify-center transition-all duration-200" title="LinkedIn">
+                    <a href="https://www.linkedin.com/company/zdc-zagazig-digital-community/" target="_blank" rel="noopener noreferrer" aria-label="ZDC LinkedIn" class="w-8 h-8 rounded-lg bg-b-surface hover:bg-b-primary border border-b-border hover:border-b-primary text-b-muted hover:text-b-bg flex items-center justify-center transition-all duration-200" title="ZDC LinkedIn">
                         <i class="fab fa-linkedin-in text-xs"></i>
                     </a>
-                    <a href="https://github.com" target="_blank" rel="noopener noreferrer" aria-label="GitHub" class="w-8 h-8 rounded-lg bg-b-surface hover:bg-b-primary border border-b-border hover:border-b-primary text-b-muted hover:text-b-bg flex items-center justify-center transition-all duration-200" title="GitHub">
+                    <a href="https://github.com/ZDC-org" target="_blank" rel="noopener noreferrer" aria-label="ZDC GitHub Organization" class="w-8 h-8 rounded-lg bg-b-surface hover:bg-b-primary border border-b-border hover:border-b-primary text-b-muted hover:text-b-bg flex items-center justify-center transition-all duration-200" title="ZDC GitHub (ZDC-org)">
                         <i class="fab fa-github text-xs"></i>
                     </a>
                     <a href="https://t.me" target="_blank" rel="noopener noreferrer" aria-label="Telegram" class="w-8 h-8 rounded-lg bg-b-surface hover:bg-b-primary border border-b-border hover:border-b-primary text-b-muted hover:text-b-bg flex items-center justify-center transition-all duration-200" title="Telegram">
                         <i class="fab fa-telegram-plane text-xs"></i>
                     </a>
-                    <a href="mailto:ahm3d.m.attia@gmail.com" aria-label="Email" class="w-8 h-8 rounded-lg bg-b-surface hover:bg-b-primary border border-b-border hover:border-b-primary text-b-muted hover:text-b-bg flex items-center justify-center transition-all duration-200" title="Email">
+                    <a href="mailto:zagazigdigitalcommunity@gmail.com" aria-label="Email ZDC" class="w-8 h-8 rounded-lg bg-b-surface hover:bg-b-primary border border-b-border hover:border-b-primary text-b-muted hover:text-b-bg flex items-center justify-center transition-all duration-200" title="zagazigdigitalcommunity@gmail.com">
                         <i class="fas fa-envelope text-xs"></i>
                     </a>
                 </div>
@@ -916,9 +1238,11 @@
 
             <!-- Slim Bottom Bar -->
             <div class="pt-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-b-dim">
-                <span>&copy; <span id="current-year">2026</span> ZDC — Zagazig Digital Community</span>
+                <span>&copy; <span id="current-year">2026</span> ZDC — Zagazig Digital Community · Zagazig, Sharkia, Egypt</span>
 
                 <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+                    <a href="mailto:zagazigdigitalcommunity@gmail.com" class="hover:text-b-primary transition-colors">zagazigdigitalcommunity@gmail.com</a>
+                    <span aria-hidden="true" class="text-b-border">·</span>
                     <a href="pages/legal/terms.html" class="hover:text-b-primary transition-colors">Terms</a>
                     <a href="pages/legal/privacy.html" class="hover:text-b-primary transition-colors">Privacy</a>
                     <a href="pages/legal/volunteer-agreement.html" class="hover:text-b-primary transition-colors">Volunteer</a>
@@ -933,27 +1257,24 @@
 
     <script type="module">
         import { CONFIG } from './js/config.js';
-        import { supabase } from './js/supabase-config.js';
+        import { supabase, shouldSuppressFetchError, formatErrorMessage } from './js/supabase-config.js';
         import { initInteractiveRoadmap } from './js/roadmap-interactive.js';
         import './js/tools-drawer.js';
         import './js/references-drawer.js';
         import './js/omni-search.js';
         import './js/pwa-handler.js';
+        import './js/home-community.js';
 
         window.supabase = supabase;
         window.initInteractiveRoadmap = initInteractiveRoadmap;
 
         document.getElementById('current-year').textContent = new Date().getFullYear();
-        const APPS_SCRIPT_URL = CONFIG.APPS_SCRIPT_URL;
-        const CACHE_KEY = 'zdc_home_data_v1';
-        const LEGACY_CACHE_KEY = 'busla_home_data_v1';
 
         let publicReferencesList = [];
         let refsViewMode = 'grid';
         let tracksRefMap = {};
 
         document.addEventListener('DOMContentLoaded', () => {
-            loadDataSmartly();
             initSPARouter();
             setupMobileMenu();
             setupMobileFilters();
@@ -1043,33 +1364,7 @@
             if (clearBtn) clearBtn.addEventListener('click', () => setTimeout(checkActiveFilters, 50));
         }
 
-        async function loadDataSmartly() {
-            const cachedData = localStorage.getItem(CACHE_KEY) || localStorage.getItem(LEGACY_CACHE_KEY);
-            if (cachedData) {
-                try {
-                    const parsedData = JSON.parse(cachedData);
-                    renderAllSections(parsedData);
-                } catch (e) {
-                    console.error("Failed to parse cached home data", e);
-                }
-            }
-
-            try {
-                const response = await fetch(APPS_SCRIPT_URL);
-                if (!response.ok) throw new Error("HTTP status " + response.status);
-                const newData = await response.json();
-
-                const newDataString = JSON.stringify(newData);
-                if (newDataString !== cachedData) {
-                    localStorage.setItem(CACHE_KEY, newDataString);
-                    renderAllSections(newData);
-                }
-            } catch (error) {
-                console.warn('Could not refresh cached home feed:', error);
-            }
-        }
-
-        function renderAllSections() {}
+        // Legacy Apps Script home feed retired in favor of live Supabase queries.
 
         let publicAdvicesList = [];
         let publicExpertsSearchTerm = '';
@@ -1122,8 +1417,10 @@
                 filterAndRenderPublicAdvices();
 
             } catch (err) {
-                console.error("Error loading expert advices:", err);
-                container.innerHTML = '<p class="text-gray-400 text-center col-span-full py-8">Unable to load expert insights right now.</p>';
+                if (!shouldSuppressFetchError(err)) {
+                    console.error("Error loading expert advices:", formatErrorMessage(err));
+                    container.innerHTML = '<p class="text-gray-400 text-center col-span-full py-8">Unable to load expert insights right now.</p>';
+                }
             }
         }
 
@@ -1433,14 +1730,16 @@
                 filterAndRenderTools();
 
             } catch (err) {
-                console.error("Error loading tools library:", err);
-                container.innerHTML = `
-                    <div class="col-span-full text-center py-20 text-red-500 bg-red-500/5 rounded-xl border border-red-500/10">
-                        <i class="fas fa-exclamation-triangle text-3xl mb-4"></i>
-                        <p class="font-bold">Unable to load the tools library right now.</p>
-                        <p class="text-xs text-gray-500 mt-1">Please try again later.</p>
-                    </div>
-                `;
+                if (!shouldSuppressFetchError(err)) {
+                    console.error("Error loading tools library:", formatErrorMessage(err));
+                    container.innerHTML = `
+                        <div class="col-span-full text-center py-20 text-red-500 bg-red-500/5 rounded-xl border border-red-500/10">
+                            <i class="fas fa-exclamation-triangle text-3xl mb-4"></i>
+                            <p class="font-bold">Unable to load the tools library right now.</p>
+                            <p class="text-xs text-gray-500 mt-1">Please try again later.</p>
+                        </div>
+                    `;
+                }
             }
         }
 
@@ -1607,43 +1906,71 @@
                 '#references': 'module-references',
                 '#courses': 'module-courses'
             };
+            const homeSectionAnchors = new Set([
+                '#home-about',
+                '#home-vision',
+                '#home-board',
+                '#home-committees',
+                '#home-cta'
+            ]);
 
             function handleRouting() {
-                let hash = window.location.hash || '#hero';
-                if (!modules[hash]) {
-                    hash = '#hero';
-                }
+                const rawHash = window.location.hash || '#hero';
+                const isHomeSection = homeSectionAnchors.has(rawHash);
+                const moduleHash = modules[rawHash] ? rawHash : '#hero';
 
                 Object.keys(modules).forEach(key => {
                     const el = document.getElementById(modules[key]);
-                    if (el) el.classList.add('hidden');
+                    if (el) {
+                        el.classList.add('hidden');
+                        el.classList.remove('zdc-module-enter');
+                    }
                 });
 
-                const activeModule = document.getElementById(modules[hash]);
+                const activeModule = document.getElementById(modules[moduleHash]);
                 if (activeModule) {
                     activeModule.classList.remove('hidden');
+                    void activeModule.offsetWidth;
+                    activeModule.classList.add('zdc-module-enter');
                 }
 
                 document.querySelectorAll('.nav-link').forEach(link => {
                     const href = link.getAttribute('href');
-                    if (href === hash) {
+                    if (href === moduleHash) {
                         link.classList.add('active');
                     } else {
                         link.classList.remove('active');
                     }
                 });
 
-                if (hash === '#roadmap') {
+                if (isHomeSection) {
+                    const sectionId = rawHash.replace(/^#/, '');
+                    if (typeof window.activateHomeCommunityTab === 'function' && sectionId !== 'home-cta') {
+                        window.activateHomeCommunityTab(sectionId, { animate: true, scroll: true, updateHash: false });
+                    } else {
+                        const targetEl = document.querySelector(rawHash);
+                        if (targetEl) {
+                            requestAnimationFrame(() => {
+                                targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            });
+                        }
+                    }
+                } else if (moduleHash === '#hero') {
+                    window.scrollTo({ top: 0, behavior: 'auto' });
+                    if (typeof window.repositionHomeCommunityTabs === 'function') {
+                        requestAnimationFrame(() => window.repositionHomeCommunityTabs());
+                    }
+                } else if (moduleHash === '#roadmap') {
                     if (typeof window.initInteractiveRoadmap === 'function') {
                         window.initInteractiveRoadmap('guest');
                     }
-                } else if (hash === '#courses') {
+                } else if (moduleHash === '#courses') {
                     loadPublicCourses();
-                } else if (hash === '#tools') {
+                } else if (moduleHash === '#tools') {
                     loadPublicTools();
-                } else if (hash === '#references') {
+                } else if (moduleHash === '#references') {
                     loadPublicReferences();
-                } else if (hash === '#experts') {
+                } else if (moduleHash === '#experts') {
                     loadPublicExperts();
                 }
             }
@@ -1784,14 +2111,16 @@
                 window.publicCoursesList = courses;
                 renderPublicCoursesList(courses);
             } catch (err) {
-                console.error("Error loading public courses:", err);
-                grid.innerHTML = `
-                    <div class="col-span-full text-center py-20 text-red-500 bg-red-500/5 rounded-xl border border-red-500/10">
-                        <i class="fas fa-exclamation-triangle text-3xl mb-4"></i>
-                        <p class="font-bold">Unable to load courses right now.</p>
-                        <p class="text-xs text-gray-500 mt-1">Please check your internet connection and try again.</p>
-                    </div>
-                `;
+                if (!shouldSuppressFetchError(err)) {
+                    console.error("Error loading public courses:", formatErrorMessage(err));
+                    grid.innerHTML = `
+                        <div class="col-span-full text-center py-20 text-red-500 bg-red-500/5 rounded-xl border border-red-500/10">
+                            <i class="fas fa-exclamation-triangle text-3xl mb-4"></i>
+                            <p class="font-bold">Unable to load courses right now.</p>
+                            <p class="text-xs text-gray-500 mt-1">Please check your internet connection and try again.</p>
+                        </div>
+                    `;
+                }
             }
         }
 
@@ -1965,14 +2294,16 @@
                 filterReferences();
                 setupReferencesFiltersEvents();
             } catch (err) {
-                console.error("Error loading references:", err);
-                grid.innerHTML = `
-                    <div class="col-span-full text-center py-20 text-red-500 bg-red-500/5 rounded-xl border border-red-500/10">
-                        <i class="fas fa-exclamation-triangle text-3xl mb-4"></i>
-                        <p class="font-bold">Unable to load scientific references right now.</p>
-                        <p class="text-xs text-gray-500 mt-1">Please try again later.</p>
-                    </div>
-                `;
+                if (!shouldSuppressFetchError(err)) {
+                    console.error("Error loading references:", formatErrorMessage(err));
+                    grid.innerHTML = `
+                        <div class="col-span-full text-center py-20 text-red-500 bg-red-500/5 rounded-xl border border-red-500/10">
+                            <i class="fas fa-exclamation-triangle text-3xl mb-4"></i>
+                            <p class="font-bold">Unable to load scientific references right now.</p>
+                            <p class="text-xs text-gray-500 mt-1">Please try again later.</p>
+                        </div>
+                    `;
+                }
             }
         }
 

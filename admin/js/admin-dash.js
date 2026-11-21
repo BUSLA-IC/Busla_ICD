@@ -1,4 +1,4 @@
-import { supabase } from '../../js/supabase-config.js';
+import { supabase, markNavigating, shouldSuppressFetchError, formatErrorMessage } from '../../js/supabase-config.js';
 import { initInteractiveRoadmap } from '../../js/roadmap-interactive.js';
 
 // ==========================================
@@ -53,16 +53,22 @@ document.addEventListener('DOMContentLoaded', async () => {
             currentAdmin = session.user;
             await initDashboard(currentAdmin.id);
         } else {
+            markNavigating();
             window.location.href = "../../pages/auth.html";
+            return;
         }
 
         supabase.auth.onAuthStateChange(async (event, session) => {
             if (event === 'SIGNED_OUT' || !session) {
+                markNavigating();
                 window.location.href = "../../pages/auth.html";
             }
         });
     } catch (err) {
-        console.error("Dashboard Init Session Error:", err);
+        if (!shouldSuppressFetchError(err)) {
+            console.error("Dashboard Init Session Error:", formatErrorMessage(err));
+        }
+        markNavigating();
         window.location.href = "../../pages/auth.html";
     }
 });
@@ -79,6 +85,7 @@ async function initDashboard(uid) {
         if (error) throw error;
         if (!profile) {
             showToast("User profile not found", "error");
+            markNavigating();
             window.location.href = "../../pages/auth.html";
             return;
         }
@@ -95,9 +102,15 @@ async function initDashboard(uid) {
         if (!isAuthorizedAdmin) {
             showToast("You are not authorized to access the admin dashboard", "error");
             if (roleLower === 'leader') {
-                setTimeout(() => window.location.replace("../../pages/leader-dash.html"), 1500);
+                setTimeout(() => {
+                    markNavigating();
+                    window.location.replace("../../pages/leader-dash.html");
+                }, 1500);
             } else {
-                setTimeout(() => window.location.replace("../../pages/student-dash.html"), 1500);
+                setTimeout(() => {
+                    markNavigating();
+                    window.location.replace("../../pages/student-dash.html");
+                }, 1500);
             }
             return;
         }
@@ -135,8 +148,10 @@ async function initDashboard(uid) {
         restoreAdminNavigation();
 
     } catch (err) {
-        console.error("Dashboard Loading Error:", err);
-        showToast("An error occurred while loading the admin dashboard", "error");
+        if (!shouldSuppressFetchError(err)) {
+            console.error("Dashboard Loading Error:", formatErrorMessage(err));
+            showToast("An error occurred while loading the admin dashboard", "error");
+        }
     }
 }
 

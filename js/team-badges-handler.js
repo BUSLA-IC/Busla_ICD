@@ -1,5 +1,8 @@
-import { supabase } from './supabase-config.js';
+import { supabase, shouldSuppressFetchError, formatErrorMessage } from './supabase-config.js';
 import { TEAM_RANKS_DATA } from './team-badges-data.js';
+
+const getTeamBadgeUrl = (level) => new URL(`../assets/team-badge/lv${level}.png?v=zdc3`, import.meta.url).href;
+const FALLBACK_ICON_URL = new URL('../assets/icons/zdc-icon-192.png', import.meta.url).href;
 
 // ==========================================
 // 1. INJECT STYLES (إذا لم تكن محقونة مسبقاً)
@@ -41,7 +44,10 @@ export async function initTeamBadgesSystem() {
     try {
         // 1. جلب بيانات المستخدم لمعرفة الـ Team ID
         const { data: { user }, error: authError } = await supabase.auth.getUser();
-        if (authError || !user) throw new Error("Auth Failed");
+        if (authError || !user) {
+            container.innerHTML = `<div class="text-gray-400 text-center py-20 border border-white/10 rounded-xl bg-white/5">Sign in to view squad rank progression</div>`;
+            return;
+        }
 
         const { data: profile, error: dbError } = await supabase.from('profiles').select('team_id').eq('id', user.id).single();
         if (dbError) throw dbError;
@@ -75,8 +81,10 @@ export async function initTeamBadgesSystem() {
         initTeamVisualEffects();
 
     } catch (error) {
-        console.error("Team Badges Error:", error);
-        container.innerHTML = `<div class="text-red-500 text-center py-20 border border-red-500/20 rounded-xl bg-red-900/10">Failed to load squad rank data</div>`;
+        if (!shouldSuppressFetchError(error)) {
+            console.error("Team Badges Error:", formatErrorMessage(error));
+            container.innerHTML = `<div class="text-red-500 text-center py-20 border border-red-500/20 rounded-xl bg-red-900/10">Failed to load squad rank data</div>`;
+        }
     }
 }
 
@@ -88,16 +96,15 @@ window.loadTeamRankSystem = initTeamBadgesSystem;
 function renderNoTeamState(container) {
     container.innerHTML = `
         <div class="flex flex-col items-center justify-center py-20 px-4 text-center min-h-[60vh] animate-fade-in">
-            <div class="w-32 h-32 bg-black/40 border border-white/10 rounded-full flex items-center justify-center mb-8 shadow-2xl relative">
-                <div class="absolute inset-0 border-4 border-dashed border-gray-700 rounded-full animate-spin-slow opacity-50"></div>
-                <i class="fas fa-users-slash text-5xl text-gray-500"></i>
+            <div class="w-28 h-28 bg-b-surface border border-b-border rounded-2xl flex items-center justify-center mb-8 shadow-2xl relative">
+                <i class="fas fa-users-slash text-4xl text-b-muted" aria-hidden="true"></i>
             </div>
-            <h2 class="text-4xl font-black text-white mb-4">You Are Not in a Squad Yet!</h2>
-            <p class="text-gray-400 mb-10 max-w-lg leading-relaxed text-lg">
-                Squad progression is powered by teamwork and shared XP.<br> Join an existing squad or form your own to start climbing the ranks!
+            <h2 class="font-display text-3xl md:text-4xl font-black text-b-primary mb-4">You Are Not in a Squad Yet</h2>
+            <p class="text-b-muted mb-10 max-w-lg leading-relaxed text-base md:text-lg">
+                Squad progression is powered by teamwork and shared XP.<br>Join an existing squad or form your own to unlock collective ZDC shields.
             </p>
-            <button onclick="window.switchTab('squad')" class="bg-gradient-to-r from-b-primary to-teal-700 hover:from-teal-600 hover:to-teal-800 text-white px-10 py-4 rounded-2xl font-bold text-lg transition-all transform hover:-translate-y-1 shadow-[0_10px_20px_rgba(0,106,103,0.3)] flex items-center gap-3">
-                <i class="fas fa-compass"></i> Go to Squad Hub
+            <button type="button" onclick="window.switchTab('squad')" class="bg-b-primary hover:bg-white text-b-bg px-8 py-3.5 rounded-xl font-display font-bold text-base transition-all transform hover:-translate-y-0.5 flex items-center gap-3">
+                <i class="fas fa-compass" aria-hidden="true"></i> Go to Squad Hub
             </button>
         </div>
     `;
@@ -106,7 +113,7 @@ function renderNoTeamState(container) {
 // ==========================================
 // 4. RENDER TEAM PAGE (HERO + GRID)
 // ==========================================
-function renderTeamCinematicPage(container, currentRank, nextRank, points, teamName) {
+export function renderTeamCinematicPage(container, currentRank, nextRank, points, teamName) {
     let progressPercent = 100;
     let pointsNeeded = 0;
     
@@ -117,112 +124,108 @@ function renderTeamCinematicPage(container, currentRank, nextRank, points, teamN
         pointsNeeded = nextRank.points_required - points;
     }
 
-    // افتراض أن صور رتب الفرق موجودة في مجلد team-badge
-    const currentImgUrl = `../assets/team-badge/lv${currentRank.level}.png`;
+    const currentImgUrl = getTeamBadgeUrl(currentRank.level);
+    const unlockedCount = TEAM_RANKS_DATA.filter((r) => points >= r.points_required).length;
 
-    // 💡 إنشاء شبكة البادجات (منور ومظلم)
     const badgesGridHtml = TEAM_RANKS_DATA.map((rank) => {
         const isUnlocked = points >= rank.points_required;
         const hexColor = rank.stage_color || '#EFECE6';
-        const badgeUrl = `../assets/team-badge/lv${rank.level}.png`;
+        const badgeUrl = getTeamBadgeUrl(rank.level);
 
-        // التظليم للرتب المغلقة
         const stateStyle = isUnlocked 
-            ? `border-color: ${hexColor}80; box-shadow: 0 0 15px ${hexColor}20; background-color: rgba(22,22,22,0.8);` 
-            : `border-color: #2E2E2E; background-color: rgba(13,13,13,0.6); filter: grayscale(100%) opacity(0.45);`;
+            ? `border-color: ${hexColor}66; box-shadow: 0 12px 32px -12px rgba(0,0,0,0.85), inset 0 1px 0 ${hexColor}26; background-color: #161616;` 
+            : `border-color: #262626; background-color: #111111;`;
 
         const imgStyle = isUnlocked 
-            ? `filter: drop-shadow(0 0 15px ${hexColor}80);` 
-            : `filter: grayscale(100%) brightness(50%);`;
+            ? `filter: drop-shadow(0 8px 18px rgba(0,0,0,0.65));` 
+            : `filter: brightness(0.72) contrast(0.95); opacity: 0.62;`;
 
         return `
-            <div onclick="window.openTeamBadgeModal('${rank.key}', ${points})"
-                 class="relative p-5 rounded-2xl border cursor-pointer transition-all duration-300 transform hover:-translate-y-2 hover:filter-none hover:opacity-100 group overflow-hidden"
+            <button type="button" onclick="window.openTeamBadgeModal('${rank.key}', ${points})"
+                 aria-label="${rank.title} — Squad Tier ${rank.level} (${isUnlocked ? 'Unlocked' : 'Locked'}, ${rank.points_required.toLocaleString()} XP)"
+                 class="relative w-full text-center p-5 rounded-2xl border cursor-pointer transition-all duration-300 transform hover:-translate-y-1.5 hover:border-b-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-b-primary group overflow-hidden"
                  style="${stateStyle}">
                  
-                ${isUnlocked ? `<div class="absolute inset-0 opacity-10 pointer-events-none" style="background: radial-gradient(circle at center, ${hexColor}, transparent 70%);"></div>` : ''}
+                ${isUnlocked ? `<div class="absolute inset-0 opacity-[0.07] pointer-events-none" style="background: radial-gradient(circle at 50% 25%, ${hexColor}, transparent 72%);"></div>` : ''}
 
-                <div class="w-20 h-20 mx-auto mb-4 rounded-[15%] flex items-center justify-center transition-transform duration-500 group-hover:scale-110 relative bg-black"
-                     style="border: 2px solid ${isUnlocked ? hexColor : '#2E2E2E'};">
-                    <img src="${badgeUrl}" loading="lazy" decoding="async" class="w-full h-full object-cover relative z-10 p-[2px] rounded-2xl" style="${imgStyle}" onerror="this.src='https://placehold.co/200x200/111/FFF?text=Lv${rank.level}'">
+                <div class="w-24 h-24 mx-auto mb-4 rounded-2xl flex items-center justify-center transition-transform duration-500 group-hover:scale-105 relative bg-[#0A0A0A] overflow-hidden"
+                     style="border: 1.5px solid ${isUnlocked ? hexColor + '99' : '#2E2E2E'};">
+                    <img src="${badgeUrl}" loading="lazy" decoding="async" alt="${rank.title} ZDC Squad Shield" class="w-full h-full object-cover relative z-10 transition-all duration-300 group-hover:opacity-100 group-hover:brightness-100" style="${imgStyle}" onerror="this.onerror=null; this.src='${FALLBACK_ICON_URL}'">
                 </div>
 
-                <h3 class="text-white font-bold text-center text-sm mb-2 truncate">${rank.title}</h3>
+                <div class="text-[10px] font-mono tracking-[0.2em] uppercase mb-1 ${isUnlocked ? 'text-b-muted' : 'text-b-dim'}">
+                    SQ.${String(rank.level).padStart(2, '0')} · ${rank.stage_name}
+                </div>
+                <h3 class="font-display font-bold text-center text-sm mb-2.5 truncate ${isUnlocked ? 'text-b-primary' : 'text-b-muted group-hover:text-b-primary'} transition-colors">${rank.title}</h3>
                 <div class="text-center">
-                    <span class="text-xs font-mono px-3 py-1 rounded-full border" 
-                          style="background: ${isUnlocked ? hexColor+'20' : '#222222'}; color: ${isUnlocked ? hexColor : '#8E8E8E'}; border-color: ${isUnlocked ? hexColor+'40' : '#2E2E2E'}">
+                    <span class="inline-block text-xs font-mono tabular-nums px-3 py-1 rounded-lg border" 
+                          style="background: ${isUnlocked ? hexColor + '16' : '#1A1A1A'}; color: ${isUnlocked ? hexColor : '#8E8E8E'}; border-color: ${isUnlocked ? hexColor + '40' : '#2E2E2E'}">
                         ${rank.points_required.toLocaleString()} XP
                     </span>
                 </div>
 
-                <div class="absolute top-3 right-3 w-7 h-7 rounded-full flex items-center justify-center text-[12px] shadow-lg"
-                     style="background: ${isUnlocked ? hexColor+'20' : 'rgba(13,13,13,0.85)'}; border: 1px solid ${isUnlocked ? hexColor+'50' : '#2E2E2E'}; color: ${isUnlocked ? hexColor : '#5A5A5A'};">
-                    <i class="fas ${isUnlocked ? 'fa-unlock' : 'fa-lock'}"></i>
+                <div class="absolute top-3 right-3 w-7 h-7 rounded-lg flex items-center justify-center text-[11px]"
+                     style="background: ${isUnlocked ? hexColor + '1A' : '#161616'}; border: 1px solid ${isUnlocked ? hexColor + '50' : '#2E2E2E'}; color: ${isUnlocked ? hexColor : '#7A7A7A'};">
+                    <i class="fas ${isUnlocked ? 'fa-check' : 'fa-lock'}" aria-hidden="true"></i>
                 </div>
-            </div>
+            </button>
         `;
     }).join('');
 
     container.innerHTML = `
         <header class="flex justify-between items-center mb-8">
             <div>
-                <h2 class="text-3xl font-black text-white mb-2">Squad Journey <span class="text-b-primary">(${teamName})</span></h2>
-                <p class="text-gray-400">Track your squad progress, earn XP together, and climb the engineering leaderboard.</p>
+                <h2 class="font-display text-3xl font-black text-b-primary mb-2">Squad Journey <span class="text-b-muted font-semibold">(${teamName})</span></h2>
+                <p class="text-b-muted">Track your squad progress, earn XP together, and climb the engineering leaderboard.</p>
             </div>
         </header>
 
-        <div class="relative w-full mb-16 perspective-1000 group overflow-hidden rounded-[3rem]">
-            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full blur-[120px] opacity-10 pointer-events-none transition-opacity duration-700 group-hover:opacity-20" style="background-color: ${currentRank.stage_color}"></div>
+        <div class="relative w-full mb-16 perspective-1000 group overflow-hidden rounded-3xl">
+            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full blur-[120px] opacity-[0.07] pointer-events-none transition-opacity duration-700 group-hover:opacity-[0.12]" style="background-color: ${currentRank.stage_color}"></div>
             
-            <div id="team-hero-card" class="relative bg-black/40 border border-white/10 backdrop-blur-xl rounded-[3rem] p-10 overflow-hidden shadow-2xl transition-transform duration-100 ease-out">
+            <div id="team-hero-card" class="relative bg-b-surface/90 border border-b-border backdrop-blur-xl rounded-3xl p-8 md:p-10 overflow-hidden shadow-2xl transition-transform duration-100 ease-out">
                 <div class="card-spotlight absolute inset-0 pointer-events-none z-20"></div>
 
                 <div class="relative z-30 flex flex-col items-center">
-                    <div id="team-hero-badge" class="relative w-56 h-56 md:w-64 md:h-64 mb-8 transition-transform duration-200 ease-out cursor-pointer" onclick="window.openTeamBadgeModal('${currentRank.key}', ${points})" style="animation: float-slow 6s ease-in-out infinite;">
-                        <div class="absolute inset-0 rounded-full blur-2xl opacity-40" style="background-color: ${currentRank.stage_color}"></div>
-                        <div class="relative w-full h-full rounded-[12%] overflow-hidden border-4 shadow-2xl bg-black" style="border-color: ${currentRank.stage_color}">
-                            <img src="${currentImgUrl}" class="w-full h-full object-cover p-2 rounded-2xl" alt="${currentRank.title}" onerror="this.src='https://placehold.co/200x200/111/FFF?text=Lv${currentRank.level}'">
+                    <button type="button" id="team-hero-badge" aria-label="Inspect ${currentRank.title} Squad Shield" class="relative w-52 h-52 md:w-60 md:h-60 mb-8 transition-transform duration-200 ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-b-primary rounded-3xl" onclick="window.openTeamBadgeModal('${currentRank.key}', ${points})" style="animation: float-slow 6s ease-in-out infinite;">
+                        <div class="absolute inset-0 rounded-3xl blur-2xl opacity-25" style="background-color: ${currentRank.stage_color}"></div>
+                        <div class="relative w-full h-full rounded-3xl overflow-hidden border-2 shadow-2xl bg-[#0A0A0A]" style="border-color: ${currentRank.stage_color}B3">
+                            <img src="${currentImgUrl}" class="w-full h-full object-cover" alt="${currentRank.title} ZDC Squad Shield" onerror="this.onerror=null; this.src='${FALLBACK_ICON_URL}'">
                         </div>
-                    </div>
+                    </button>
 
-                    <div class="text-center space-y-2 mb-8">
-                        <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-mono tracking-widest text-gray-400 backdrop-blur-md">
-                            <span class="w-2 h-2 rounded-full" style="background-color: ${currentRank.stage_color}"></span>
-                            CURRENT SQUAD RANK
+                    <div class="text-center space-y-3 mb-8">
+                        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-md bg-b-bg/80 border border-b-border text-[11px] font-mono tracking-[0.2em] uppercase text-b-muted">
+                            SQ.${String(currentRank.level).padStart(2, '0')} · ${currentRank.stage_name} · ${currentRank.rarity}
                         </div>
-                        <h1 class="text-5xl md:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-b from-white via-gray-200 to-gray-500 tracking-tight drop-shadow-lg uppercase">
+                        <h1 class="font-display text-4xl md:text-6xl font-black text-b-primary tracking-tight uppercase">
                             ${currentRank.title}
                         </h1>
-                        <p class="text-lg text-gray-400 italic max-w-lg mx-auto leading-relaxed border-l-2 pl-4 text-left" style="border-left-color: ${currentRank.stage_color}">
+                        <p class="text-base md:text-lg text-b-muted max-w-xl mx-auto leading-relaxed">
                             "${currentRank.lore}"
                         </p>
                     </div>
 
-                    <div class="w-full max-w-2xl bg-black/50 border border-white/10 rounded-2xl p-6 relative overflow-hidden group/stats hover:border-white/20 transition-all">
-                        <div class="absolute top-0 right-0 w-20 h-full" style="background: linear-gradient(to left, ${currentRank.stage_color}1A, transparent)"></div>
-                        
+                    <div class="w-full max-w-2xl bg-b-bg/80 border border-b-border rounded-2xl p-6 relative overflow-hidden group/stats hover:border-b-primary/30 transition-all">
                         <div class="flex justify-between items-end mb-3">
                             <div>
-                                <span class="block text-xs text-gray-500 uppercase tracking-wider mb-1">Squad Score</span>
-                                <span class="text-3xl font-black text-white font-mono">${points.toLocaleString()}</span>
+                                <span class="block text-[11px] font-mono text-b-muted uppercase tracking-[0.16em] mb-1">Squad Score</span>
+                                <span class="text-3xl font-black text-b-primary font-mono tabular-nums">${points.toLocaleString()}</span>
                             </div>
                             <div class="text-right">
-                                <span class="block text-xs text-gray-500 uppercase tracking-wider mb-1">Next Squad Target</span>
-                                <span class="text-base font-bold" style="color: ${currentRank.stage_color}">
+                                <span class="block text-[11px] font-mono text-b-muted uppercase tracking-[0.16em] mb-1">Next Squad Target</span>
+                                <span class="text-base font-display font-bold" style="color: ${currentRank.stage_color}">
                                     ${nextRank ? nextRank.title : 'MAX RANK'}
                                 </span>
                             </div>
                         </div>
 
-                        <div class="h-3 bg-white/5 rounded-full overflow-hidden relative">
-                            <div class="absolute inset-0 w-full h-full blur-[2px]" style="background-color: ${currentRank.stage_color}33"></div>
-                            <div class="h-full transition-all duration-1000 ease-out relative" style="width: ${progressPercent}%; background: linear-gradient(to right, ${currentRank.stage_color}, white)">
-                                <div class="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-8 bg-white blur-[4px] opacity-70"></div>
-                            </div>
+                        <div class="h-2.5 bg-b-surface rounded-full overflow-hidden border border-b-border relative">
+                            <div class="h-full transition-all duration-1000 ease-out relative" style="width: ${progressPercent}%; background: linear-gradient(to right, ${currentRank.stage_color}, #FFFFFF)"></div>
                         </div>
                         
-                        <p class="text-xs text-gray-400 mt-3 text-left">
-                            ${nextRank ? `Collaborate with your squad! <span class="text-white font-bold">${pointsNeeded.toLocaleString()}</span> XP remaining for promotion` : 'Your squad stands at the summit!'}
+                        <p class="text-xs text-b-muted mt-3 text-left font-mono tabular-nums">
+                            ${nextRank ? `<span class="text-b-primary font-bold">${pointsNeeded.toLocaleString()}</span> XP remaining for ${nextRank.title}` : 'Your squad stands at the summit of ZDC.'}
                         </p>
                     </div>
                 </div>
@@ -230,11 +233,14 @@ function renderTeamCinematicPage(container, currentRank, nextRank, points, teamN
         </div>
 
         <div class="mt-10 pb-20">
-            <div class="flex items-center gap-3 mb-8 border-b border-white/10 pb-4">
-                <i class="fas fa-shield-alt text-3xl text-b-primary"></i>
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 border-b border-b-border pb-5">
                 <div>
-                    <h2 class="text-2xl font-black text-white">Squad Rank Tiers</h2>
-                    <p class="text-sm text-gray-400">Your squad's milestones and upcoming tiers.</p>
+                    <span class="block text-[11px] font-mono uppercase tracking-[0.2em] text-b-muted mb-1">Collective Engineering Honor · 15 Tiers</span>
+                    <h2 class="font-display text-2xl md:text-3xl font-black text-b-primary tracking-tight">Squad Rank Tiers</h2>
+                    <p class="text-sm text-b-muted mt-1">Your squad's unlocked ZDC fortresses and upcoming engineering milestones.</p>
+                </div>
+                <div class="text-xs font-mono tabular-nums text-b-muted bg-b-surface border border-b-border px-3.5 py-2 rounded-lg self-start sm:self-auto">
+                    Unlocked: <span class="text-b-primary font-bold">${unlockedCount}</span> / ${TEAM_RANKS_DATA.length}
                 </div>
             </div>
             <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
@@ -245,7 +251,7 @@ function renderTeamCinematicPage(container, currentRank, nextRank, points, teamN
 }
 
 // ==========================================
-// 💡 5. النافذة التفصيلية الذكية (Team Modal)
+// 5. TEAM BADGE DETAIL MODAL
 // ==========================================
 window.openTeamBadgeModal = (badgeKey, teamScore) => {
     const badge = TEAM_RANKS_DATA.find(b => b.key === badgeKey);
@@ -255,7 +261,10 @@ window.openTeamBadgeModal = (badgeKey, teamScore) => {
     if (!modal) {
         modal = document.createElement('div');
         modal.id = 'team-cinematic-badge-modal';
-        modal.className = 'fixed inset-0 z-[9999] flex items-center justify-center bg-black/90 backdrop-blur-xl hidden transition-opacity duration-300 p-4';
+        modal.className = 'fixed inset-0 z-[9999] flex items-center justify-center bg-black/85 backdrop-blur-md hidden transition-opacity duration-300 p-4';
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) modal.classList.add('hidden');
+        });
         document.body.appendChild(modal);
     }
 
@@ -264,56 +273,50 @@ window.openTeamBadgeModal = (badgeKey, teamScore) => {
     const progressPercent = isUnlocked ? 100 : Math.min(100, Math.max(0, (teamScore / (badge.points_required || 1)) * 100));
     
     const hexColor = badge.stage_color || '#EFECE6';
-    const badgeImgUrl = `../assets/team-badge/lv${badge.level}.png`;
+    const badgeImgUrl = getTeamBadgeUrl(badge.level);
     
     modal.innerHTML = `
-        <div class="relative w-full max-w-sm md:max-w-md mx-auto rounded-3xl overflow-hidden shadow-2xl transform transition-all animate-slideUp" 
-             style="background: #161616; border: 1px solid ${hexColor}40; box-shadow: 0 20px 50px -10px ${hexColor}30;">
+        <div role="dialog" aria-modal="true" aria-label="${badge.title} Squad Shield Details" class="relative w-full max-w-sm md:max-w-md mx-auto rounded-3xl overflow-hidden shadow-2xl transform transition-all animate-slideUp" 
+             style="background: #141414; border: 1px solid ${isUnlocked ? hexColor + '55' : '#2E2E2E'};">
             
-            <div class="absolute top-0 left-0 w-full h-40 opacity-20 pointer-events-none" 
+            <div class="absolute top-0 left-0 w-full h-36 opacity-15 pointer-events-none" 
                  style="background: radial-gradient(ellipse at top, ${hexColor}, transparent 70%);"></div>
 
-            <button onclick="document.getElementById('team-cinematic-badge-modal').classList.add('hidden')" 
-                    class="absolute top-4 right-4 text-gray-400 hover:text-white bg-black/50 hover:bg-white/10 w-10 h-10 rounded-full flex items-center justify-center backdrop-blur-md transition-colors z-10 border border-white/10">
-                <i class="fas fa-times text-lg"></i>
+            <button type="button" aria-label="Close squad badge modal" onclick="document.getElementById('team-cinematic-badge-modal').classList.add('hidden')" 
+                    class="absolute top-4 right-4 text-b-muted hover:text-b-primary bg-b-bg/80 hover:bg-b-surface w-9 h-9 rounded-lg flex items-center justify-center transition-colors z-10 border border-b-border">
+                <i class="fas fa-times text-base" aria-hidden="true"></i>
             </button>
 
-            <div class="p-8 text-center relative z-0 mt-4">
-                
-                <div class="w-40 h-40 mx-auto mb-6 rounded-[15%] flex items-center justify-center shadow-2xl transition-all duration-500 relative overflow-hidden bg-black"
-                     style="border: 2px solid ${isUnlocked ? hexColor : '#2E2E2E'}; ${!isUnlocked ? 'filter: grayscale(100%) brightness(50%);' : ''}">
-                     
-                    ${isUnlocked ? `<div class="absolute inset-0 rounded-[15%] animate-ping opacity-20" style="background: ${hexColor};"></div>` : ''}
-                    <img src="${badgeImgUrl}" class="w-full h-full object-cover p-2 rounded-2xl relative z-10" onerror="this.src='https://placehold.co/200x200/111/FFF?text=Lv${badge.level}'">
+            <div class="p-7 md:p-8 text-center relative z-0 mt-2">
+                <div class="w-44 h-44 mx-auto mb-5 rounded-2xl flex items-center justify-center shadow-2xl transition-all duration-500 relative overflow-hidden bg-[#0A0A0A]"
+                     style="border: 1.5px solid ${isUnlocked ? hexColor : '#2E2E2E'};">
+                    <img src="${badgeImgUrl}" alt="${badge.title} ZDC Squad Shield" class="w-full h-full object-cover relative z-10" style="${!isUnlocked ? 'filter: brightness(0.76); opacity: 0.78;' : ''}" onerror="this.onerror=null; this.src='${FALLBACK_ICON_URL}'">
                 </div>
 
-                <h2 class="text-4xl font-black text-white mb-2" style="text-shadow: 0 0 15px ${hexColor}60;">${badge.title}</h2>
-                
-                <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest mb-6"
-                     style="background: ${hexColor}15; color: ${hexColor}; border: 1px solid ${hexColor}30;">
-                    <i class="fas fa-users-cog"></i> ${badge.stage_name} | ${badge.rarity}
+                <div class="text-[11px] font-mono tracking-[0.2em] uppercase text-b-muted mb-1">
+                    SQ.${String(badge.level).padStart(2, '0')} · ${badge.stage_name} · ${badge.rarity}
+                </div>
+                <h2 class="font-display text-3xl font-black text-b-primary mb-5 tracking-tight">${badge.title}</h2>
+
+                <div class="bg-b-bg/80 rounded-xl p-4 border border-b-border mb-5 text-left space-y-2">
+                    <p class="text-b-muted text-xs italic leading-relaxed">"${badge.lore}"</p>
+                    <p class="text-b-primary/90 text-sm leading-relaxed">${badge.description}</p>
                 </div>
 
-                <div class="bg-black/50 rounded-xl p-5 border border-white/5 mb-6 text-left relative overflow-hidden">
-                    <div class="absolute left-0 top-0 w-1 h-full" style="background: ${hexColor};"></div>
-                    <p class="text-gray-400 text-xs font-serif italic mb-3 leading-relaxed">"${badge.lore}"</p>
-                    <p class="text-gray-200 text-sm leading-relaxed">${badge.description}</p>
-                </div>
-
-                <div class="bg-white/5 rounded-2xl p-6 border border-white/10">
-                    <div class="flex justify-between text-sm font-bold mb-3">
-                        <span class="text-gray-400">Squad Score: <span class="text-white text-base">${teamScore.toLocaleString()}</span></span>
-                        <span class="text-gray-400">Required: <span class="text-white text-base">${badge.points_required.toLocaleString()}</span> XP</span>
+                <div class="bg-b-bg/80 rounded-2xl p-5 border border-b-border">
+                    <div class="flex justify-between text-xs font-mono tabular-nums mb-3">
+                        <span class="text-b-muted">SQUAD XP <strong class="text-b-primary text-sm ml-1">${teamScore.toLocaleString()}</strong></span>
+                        <span class="text-b-muted">REQUIRED <strong class="text-b-primary text-sm ml-1">${badge.points_required.toLocaleString()}</strong></span>
                     </div>
                     
-                    <div class="w-full h-3 bg-black rounded-full overflow-hidden border border-white/10 mb-4 relative">
+                    <div class="w-full h-2.5 bg-b-surface rounded-full overflow-hidden border border-b-border mb-3.5 relative">
                         <div class="absolute top-0 left-0 h-full rounded-full transition-all duration-1000 ease-out" 
-                             style="width: ${progressPercent}%; background: ${hexColor}; box-shadow: 0 0 10px ${hexColor};"></div>
+                             style="width: ${progressPercent}%; background: ${hexColor};"></div>
                     </div>
 
                     ${isUnlocked 
-                        ? `<div class="text-base font-black mt-2 flex items-center justify-center gap-2" style="color: ${hexColor};"><i class="fas fa-crown"></i> Your squad holds this rank!</div>`
-                        : `<div class="text-yellow-500/90 text-sm font-bold mt-2 flex items-center justify-center gap-2"><i class="fas fa-handshake text-xs"></i> Team up! <span class="text-yellow-400 font-mono text-base">${pointsLeft.toLocaleString()}</span> XP left to unlock</div>`
+                        ? `<div class="text-sm font-mono font-bold tracking-wide uppercase flex items-center justify-center gap-2" style="color: ${hexColor};"><i class="fas fa-crown" aria-hidden="true"></i> Squad Shield Unlocked</div>`
+                        : `<div class="text-b-muted text-xs font-mono tabular-nums flex items-center justify-center gap-2"><i class="fas fa-lock text-[11px]" aria-hidden="true"></i> <span class="text-b-primary font-bold">${pointsLeft.toLocaleString()}</span> XP remaining to unlock</div>`
                     }
                 </div>
             </div>

@@ -1,4 +1,4 @@
-import { supabase } from './supabase-config.js';
+import { supabase, markNavigating, shouldSuppressFetchError, formatErrorMessage } from './supabase-config.js';
 
 let currentUser = null;
 let currentRequestId = null;
@@ -12,12 +12,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 async function checkAuthAndLoadState() {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-        window.location.href = 'auth.html';
-        return;
-    }
-    currentUser = user;
+    try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+            markNavigating();
+            window.location.href = 'auth.html';
+            return;
+        }
+        currentUser = user;
 
     const { data: request, error } = await supabase
         .from('team_requests')
@@ -58,12 +60,20 @@ async function checkAuthAndLoadState() {
             showFormView();
         } else {
             if (request.status === 'approved') {
+                markNavigating();
                 window.location.href = 'leader-dash.html';
             } else {
                 currentRequestId = request.id;
                 showStatusView(request, daysLeft);
             }
         }
+    }
+    } catch (err) {
+        if (!shouldSuppressFetchError(err)) {
+            console.error("Create-team auth/load error:", formatErrorMessage(err));
+        }
+        document.getElementById('loading-state')?.classList.add('hidden');
+        showFormView();
     }
 }
 

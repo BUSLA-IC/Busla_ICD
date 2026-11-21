@@ -1,4 +1,4 @@
-import { supabase } from './supabase-config.js';
+import { supabase, shouldSuppressFetchError, formatErrorMessage } from './supabase-config.js';
 import { RANKS_DATA } from './badges-data.js';
 import { TEAM_RANKS_DATA } from './team-badges-data.js';
 
@@ -30,7 +30,9 @@ export async function initLeaderboard() {
             }
         }
     } catch (e) {
-        console.error("Context Load Error:", e);
+        if (!shouldSuppressFetchError(e)) {
+            console.error("Context Load Error:", formatErrorMessage(e));
+        }
     }
 
     await loadGlobalHeroStats();
@@ -110,8 +112,6 @@ window.fetchAndRenderLeaderboard = async () => {
             
             if (currentScope === 'university' && currentUserData?.university) {
                 query = query.eq('university', currentUserData.university);
-            } else if (currentScope === 'governorate' && currentUserData?.governorate) {
-                query = query.eq('governorate', currentUserData.governorate);
             }
             
             const { data } = await query.order('total_xp', { ascending: false }).limit(100);
@@ -123,8 +123,6 @@ window.fetchAndRenderLeaderboard = async () => {
             
             if (currentScope === 'university' && currentTeamData?.university) {
                 query = query.eq('university', currentTeamData.university);
-            } else if (currentScope === 'governorate' && currentTeamData?.governorate) {
-                query = query.eq('governorate', currentTeamData.governorate);
             }
 
             const { data } = await query.order('total_score', { ascending: false }).limit(100);
@@ -148,8 +146,10 @@ window.fetchAndRenderLeaderboard = async () => {
         renderLeaderboard(items);
 
     } catch (error) {
-        console.error("Leaderboard fetch error:", error);
-        if (container) container.innerHTML = '<div class="text-center text-red-500 py-10">Failed to load leaderboard data</div>';
+        if (!shouldSuppressFetchError(error)) {
+            console.error("Leaderboard fetch error:", formatErrorMessage(error));
+            if (container) container.innerHTML = '<div class="text-center text-red-500 py-10">Failed to load leaderboard data</div>';
+        }
     }
 }
 
@@ -510,16 +510,16 @@ window.switchLeaderboardType = (type) => {
 };
 
 window.switchLeaderboardScope = (scope) => {
-    currentScope = scope;
+    currentScope = scope === 'university' ? 'university' : 'global';
     const searchInput = document.getElementById('leaderboard-search');
     if(searchInput) searchInput.value = '';
 
     document.querySelectorAll('.scope-btn').forEach(btn => {
-        btn.className = "scope-btn whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold text-gray-400 hover:text-white hover:bg-white/5 border border-transparent transition-all flex items-center gap-1.5";
+        btn.className = "scope-btn flex-1 sm:flex-none justify-center whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold text-gray-400 hover:text-white hover:bg-white/5 border border-transparent transition-all flex items-center gap-1.5";
     });
     
-    const activeBtn = document.getElementById(`scope-${scope}`);
-    if (activeBtn) activeBtn.className = "scope-btn whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold bg-white/15 text-white border border-white/20 shadow-sm transition-all flex items-center gap-1.5";
+    const activeBtn = document.getElementById(`scope-${currentScope}`);
+    if (activeBtn) activeBtn.className = "scope-btn flex-1 sm:flex-none justify-center whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold bg-white/15 text-white border border-white/20 shadow-sm transition-all flex items-center gap-1.5";
     
     window.fetchAndRenderLeaderboard();
 };

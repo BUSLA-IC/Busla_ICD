@@ -1,4 +1,4 @@
-import { supabase } from './supabase-config.js';
+import { supabase, shouldSuppressFetchError, formatErrorMessage } from './supabase-config.js';
 
 let currentTeamId = null;
 let isEditMode = false;
@@ -22,23 +22,31 @@ const POST_TYPES = {
 // ==========================================
 export async function initNotificationsSystem(teamId) {
     currentTeamId = teamId || window.currentTeam?.team_id || window.currentTeam?.id;
-    
-    const { data: authData } = await supabase.auth.getUser();
-    if (authData?.user) {
-        const { data: profile } = await supabase.from('profiles').select('*').eq('id', authData.user.id).single();
-        currentUserData = profile;
-    }
 
-    if (currentTeamId) {
-        const { data: members } = await supabase.from('profiles').select('id, full_name, avatar_url').eq('team_id', currentTeamId);
-        if (members) teamMembersCache = members;
-    }
+    try {
+        const { data: authData } = await supabase.auth.getUser();
+        if (authData?.user) {
+            const { data: profile } = await supabase.from('profiles').select('*').eq('id', authData.user.id).single();
+            currentUserData = profile;
+        }
 
-    renderPostTypes();
-    if (currentTeamId) {
-        await fetchAndRenderPosts();
+        if (currentTeamId) {
+            const { data: members } = await supabase.from('profiles').select('id, full_name, avatar_url').eq('team_id', currentTeamId);
+            if (members) teamMembersCache = members;
+        }
+
+        renderPostTypes();
+        if (currentTeamId) {
+            await fetchAndRenderPosts();
+        }
+        if (typeof window.loadAdminNotifications === 'function') {
+            await window.loadAdminNotifications(true);
+        }
+    } catch (error) {
+        if (!shouldSuppressFetchError(error)) {
+            console.error("Notifications Init Error:", formatErrorMessage(error));
+        }
     }
-    await window.loadAdminNotifications(true);
 }
 
 function renderPostTypes() {
@@ -77,7 +85,9 @@ async function fetchAndRenderPosts() {
         window.filterTeamPosts(true);
 
     } catch (error) {
-        console.error("Fetch Error:", error);
+        if (!shouldSuppressFetchError(error)) {
+            console.error("Fetch Error:", formatErrorMessage(error));
+        }
     }
 }
 

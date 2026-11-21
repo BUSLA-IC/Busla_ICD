@@ -1,4 +1,4 @@
-import { supabase, AuthService, TeamService, UserService } from './supabase-config.js';
+import { supabase, AuthService, TeamService, UserService, markNavigating, shouldSuppressFetchError, formatErrorMessage } from './supabase-config.js';
 import { initInteractiveRoadmap } from './roadmap-interactive.js?v=2.6';
 import { initSettingsModal, openSettings } from './settings-handler.js';
 import { initBadgesSystem } from './badges-handler.js';
@@ -43,14 +43,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     });
     initSettingsModal();
-    initBadgesSystem();
-    initTeamBadgesSystem();
-    initLeaderboard();
-    initNotificationsSystem();
     setupEventListeners();
 
     try {
-        // 💡 جلب الجلسة مرة واحدة
+        // Check session BEFORE firing authenticated sub-module fetches
         const { data: { session }, error } = await supabase.auth.getSession();
         if (error) throw error;
 
@@ -59,20 +55,29 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (!hasInitialized) {
                 hasInitialized = true;
                 await initDashboard(currentUser.id);
+                initBadgesSystem();
+                initTeamBadgesSystem();
+                initLeaderboard();
+                initNotificationsSystem();
             }
         } else {
+            markNavigating();
             window.location.href = "auth.html";
             return;
         }
 
-        // 💡 مراقبة الخروج
+        // Watch for sign-out
         supabase.auth.onAuthStateChange((event, session) => {
             if (event === 'SIGNED_OUT' || !session) {
+                markNavigating();
                 window.location.href = "auth.html";
             }
         });
     } catch (err) {
-        console.error("Session Error:", err);
+        if (!shouldSuppressFetchError(err)) {
+            console.error("Session Error:", formatErrorMessage(err));
+        }
+        markNavigating();
         window.location.href = "auth.html";
     }
 
@@ -503,7 +508,7 @@ function updateHeaderInfo(user, team) {
     // Update Header Badges Images
     const badgeImgEl = document.getElementById('header-user-badge-img');
     const badgeImgClearEl = document.getElementById('header-user-badge-img-clear');
-    const badgeUrl = `../assets/user-badge/lv${userRank.level}.png`;
+    const badgeUrl = `../assets/user-badge/lv${userRank.level}.png?v=zdc3`;
     
     if (badgeImgEl) badgeImgEl.src = badgeUrl;
     if (badgeImgClearEl) badgeImgClearEl.src = badgeUrl;
@@ -1224,7 +1229,7 @@ async function renderSquad() {
                             <img src="${photo}" class="w-full h-full rounded-full object-cover border-2 border-black bg-black" onerror="this.onerror=null; this.src='../assets/icons/zdc-icon-192.png'" alt="Avatar">
                         </div>
                         <div class="absolute -bottom-1 -right-1 sm:-bottom-1.5 sm:-right-1.5 w-5 h-5 sm:w-6 sm:h-6 bg-b-dark rounded-full flex items-center justify-center border border-[${rankData.stage_color || '#EFECE6'}] shadow-md z-10 p-0.5" title="Level ${rankData.level}">
-                            <img src="../assets/user-badge/lv${rankData.level}.png" class="w-full h-full object-contain">
+                            <img src="../assets/user-badge/lv${rankData.level}.png?v=zdc3" class="w-full h-full object-contain">
                         </div>
                     </div>
                     <div class="flex-1 min-w-0 text-left space-y-0.5 sm:space-y-1">
@@ -1548,9 +1553,10 @@ window.viewTeamDetails = async (teamId, inviteId = null, context = 'browse') => 
         rankEl.style.borderColor = tRank.stage_color + '40';
         rankEl.style.backgroundColor = tRank.stage_color + '1A';
         if (rankImgEl) {
-            rankImgEl.src = `../assets/team-badge/lv${tRank.level || 1}.png`;
+            rankImgEl.src = `../assets/team-badge/lv${tRank.level || 1}.png?v=zdc3`;
             rankImgEl.onerror = function() {
-                this.src = `../assets/user-badge/lv${tRank.level || 1}.png`;
+                this.onerror = null;
+                this.src = `../assets/user-badge/lv${tRank.level || 1}.png?v=zdc3`;
             };
             // تغيير لون التوهج ليطابق لون المرحلة
             rankImgEl.style.filter = `drop-shadow(0 0 8px ${tRank.stage_color}60)`;

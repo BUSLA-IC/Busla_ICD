@@ -4,7 +4,7 @@
  * Desktop & Mobile Support with Instant Auto-Updates
  */
 
-const CACHE_VERSION = 'zdc-pwa-v2.2.3';
+const CACHE_VERSION = 'zdc-pwa-v2.3.0';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 
@@ -12,6 +12,7 @@ const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 const PRECACHE_ASSETS = [
     './index.html',
     './manifest.webmanifest',
+    './css/tailwind.min.css?v=2.3.0',
     './css/roadmap.css',
     './assets/icons/zdc-icon-192.png',
     './assets/icons/zdc-icon-512.png',
@@ -119,10 +120,18 @@ self.addEventListener('fetch', (event) => {
         return; // Pass through directly to network
     }
 
+    // Helper: bypass browser HTTP cache for same-origin fresh code/pages
+    const fetchFresh = (req) => {
+        if (url.origin === self.location.origin) {
+            return fetch(req, { cache: 'no-store' });
+        }
+        return fetch(req);
+    };
+
     // Rule 3: HTML Pages / Navigation Requests (Strict Network-First)
     if (request.mode === 'navigate' || request.destination === 'document') {
         event.respondWith(
-            fetch(request)
+            fetchFresh(request)
                 .then((networkResponse) => {
                     if (networkResponse && networkResponse.status === 200) {
                         const responseClone = networkResponse.clone();
@@ -140,7 +149,7 @@ self.addEventListener('fetch', (event) => {
     // Rule 4: JavaScript & CSS Code (Strict Network-First with Offline Fallback)
     if (request.destination === 'script' || request.destination === 'style') {
         event.respondWith(
-            fetch(request)
+            fetchFresh(request)
                 .then((networkResponse) => {
                     if (networkResponse && networkResponse.status === 200) {
                         const responseClone = networkResponse.clone();
@@ -179,7 +188,7 @@ self.addEventListener('fetch', (event) => {
 
     // Default: Network First
     event.respondWith(
-        fetch(request)
+        fetchFresh(request)
             .then((networkResponse) => {
                 if (networkResponse && networkResponse.status === 200) {
                     const responseClone = networkResponse.clone();

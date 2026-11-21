@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>About ZDC | Zagazig Digital Community</title>
-    <meta name="description" content="Learn about ZDC (Zagazig Digital Community), our mission in Digital IC Design education, our founding team, contributors, and mentors.">
-    <link rel="stylesheet" href="../css/tailwind.min.css">
+    <title>About ZDC | Vision, Mission & Executive Board — Zagazig Digital Community</title>
+    <meta name="description" content="Explore ZDC (Zagazig Digital Community): our mission, vision, core values, Executive Board, engineering committees, and academic advisors in Digital IC Design.">
+    <link rel="stylesheet" href="../css/tailwind.min.css?v=2.5.0">
     <script src="../js/custom-dialogs.js"></script>
     <link rel="icon" type="image/png" href="../assets/icons/zdc-icon-192.png">
     <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
@@ -13,60 +13,28 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/feather-icons"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
     <style>
+        html { scroll-behavior: smooth; }
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
             background-color: #0D0D0D;
             color: #EFECE6;
+            overflow-x: hidden;
         }
         h1, h2, h3, .font-display {
             font-family: 'Outfit', sans-serif;
+            text-wrap: balance;
         }
-
-        @keyframes fadeInUp {
-            from { opacity: 0; transform: translateY(30px); }
-            to { opacity: 1; transform: translateY(0); }
+        .font-mono, code {
+            font-family: 'JetBrains Mono', monospace;
         }
-
-        @keyframes float {
-            0%, 100% { transform: translateY(0px); }
-            50% { transform: translateY(-14px); }
+        .nav-glass {
+            background: rgba(13, 13, 13, 0.92);
+            backdrop-filter: blur(16px);
+            border-bottom: 1px solid #2E2E2E;
         }
-
-        @keyframes pulse-glow {
-            0%, 100% { box-shadow: 0 0 20px rgba(239, 236, 230, 0.15); }
-            50% { box-shadow: 0 0 36px rgba(239, 236, 230, 0.28); }
-        }
-
-        .animate-fade-in-up { animation: fadeInUp 0.8s ease-out forwards; }
-        .animate-float { animation: float 3s ease-in-out infinite; }
-        .stagger-1 { animation-delay: 0.1s; }
-        .stagger-2 { animation-delay: 0.2s; }
-        .stagger-3 { animation-delay: 0.3s; }
-        .stagger-4 { animation-delay: 0.4s; }
-
-        .gradient-text {
-            background: linear-gradient(180deg, #FFFFFF 0%, #EFECE6 55%, #5A5A5A 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-
-        .gradient-border {
-            position: relative;
-            background: linear-gradient(#161616, #161616) padding-box,
-                        linear-gradient(135deg, #EFECE6, #5A5A5A) border-box;
-            border: 1.5px solid transparent;
-        }
-
-        .card-hover { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
-        .card-hover:hover { transform: translateY(-8px); }
-        .expert-card { transition: all 0.3s ease; }
-        .expert-card:hover { transform: scale(1.05); }
-        .modal-backdrop { backdrop-filter: blur(8px); }
-
         .scrollbar-thin::-webkit-scrollbar { width: 8px; }
         .scrollbar-thin::-webkit-scrollbar-track { background: #161616; }
         .scrollbar-thin::-webkit-scrollbar-thumb { background: #2E2E2E; border-radius: 4px; }
@@ -74,186 +42,436 @@
     </style>
 </head>
 <body class="antialiased bg-b-bg text-b-text">
-    <!-- Header -->
-    <header class="bg-b-surface shadow-2xl border-b border-b-border sticky top-0 z-50 backdrop-blur-sm bg-opacity-95">
-        <nav class="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div class="flex justify-between items-center h-20">
+    <!-- Top Navigation Bar (Clean 3-zone contract) -->
+    <header class="nav-glass sticky top-0 z-50">
+        <nav class="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8" aria-label="Primary navigation">
+            <div class="flex justify-between items-center h-16 sm:h-20 gap-8">
+                <!-- Zone 1: Single Brand Wordmark -->
+                <a href="../index.html" class="flex items-center gap-2.5 text-xl sm:text-2xl font-extrabold font-display text-white tracking-tight whitespace-nowrap shrink-0">
+                    <img src="../assets/icons/zdc-icon-192.png" class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-contain shrink-0" alt="ZDC Logo">
+                    <span>ZDC</span>
+                </a>
 
-                <div class="flex-shrink-0 flex items-center">
-                    <a href="../index.html" class="text-3xl font-extrabold font-display text-b-primary hover:text-b-hl-light transition-all duration-300 hover:scale-105 flex items-center gap-3">
-                        <img src="../assets/icons/zdc-icon-192.png" class="w-10 h-10 rounded-xl object-contain" alt="ZDC Logo">
-                        <span class="gradient-text">ZDC</span>
+                <!-- Zone 2: Clean Single-Line Nav Links -->
+                <div class="hidden lg:flex items-center gap-6 text-sm font-medium text-b-muted">
+                    <a href="../index.html" class="hover:text-white transition-colors whitespace-nowrap shrink-0">Home</a>
+                    <a href="../index.html#roadmap" class="hover:text-white transition-colors whitespace-nowrap shrink-0">Roadmap</a>
+                    <a href="../index.html#courses" class="hover:text-white transition-colors whitespace-nowrap shrink-0">Courses</a>
+                    <a href="../index.html#tools" class="hover:text-white transition-colors whitespace-nowrap shrink-0">Tools</a>
+                    <a href="../index.html#references" class="hover:text-white transition-colors whitespace-nowrap shrink-0">Library</a>
+                    <a href="about.html" class="text-white font-semibold border-b-2 border-b-primary py-1 whitespace-nowrap shrink-0" aria-current="page">About</a>
+                </div>
+
+                <!-- Zone 3: Single Primary Action + Mobile Trigger -->
+                <div class="flex items-center gap-3 shrink-0">
+                    <a href="auth.html?mode=signup" class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-b-primary hover:bg-white text-b-bg text-xs sm:text-sm font-bold transition-colors whitespace-nowrap shrink-0">
+                        <span>Get Started</span>
+                        <i class="fas fa-arrow-right text-[11px]" aria-hidden="true"></i>
                     </a>
-                </div>
-
-                <div class="hidden lg:flex lg:items-center lg:gap-1 font-medium text-sm">
-                    <a href="../index.html" class="text-gray-400 hover:text-b-hl-light transition-all duration-300 px-3 py-2 rounded-lg hover:bg-b-surface">Home</a>
-                    <a href="../index.html#roadmap" class="text-gray-400 hover:text-b-hl-light transition-all duration-300 px-3 py-2 rounded-lg hover:bg-b-surface">Roadmap</a>
-                    <a href="../index.html#courses" class="text-gray-400 hover:text-b-hl-light transition-all duration-300 px-3 py-2 rounded-lg hover:bg-b-surface">Courses</a>
-                    <a href="../index.html#tools" class="text-gray-400 hover:text-b-hl-light transition-all duration-300 px-3 py-2 rounded-lg hover:bg-b-surface">Tools</a>
-                    <a href="../index.html#references" class="text-gray-400 hover:text-b-hl-light transition-all duration-300 px-3 py-2 rounded-lg hover:bg-b-surface">Library</a>
-                    <a href="../index.html#experts" class="text-gray-400 hover:text-b-hl-light transition-all duration-300 px-3 py-2 rounded-lg hover:bg-b-surface">Experts</a>
-                    <a href="about.html" class="text-white font-semibold bg-b-surface px-3 py-2 rounded-lg border-b-2 border-b-primary" aria-current="page">About</a>
-                </div>
-
-                <div class="flex items-center lg:hidden gap-3">
-                    <button id="mobile-menu-button" type="button" class="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-white hover:bg-b-surface focus:outline-none focus:ring-2 focus:ring-inset focus:ring-b-primary transition-all">
-                        <span class="sr-only">Open main menu</span>
-                        <i data-feather="menu" class="block h-6 w-6" id="icon-open"></i>
-                        <i data-feather="x" class="hidden h-6 w-6" id="icon-close"></i>
+                    <button
+                        id="mobile-menu-button"
+                        type="button"
+                        aria-label="Toggle navigation menu"
+                        aria-expanded="false"
+                        aria-controls="mobile-menu"
+                        class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-xl bg-b-surface border border-b-border text-b-text hover:text-white transition-colors"
+                    >
+                        <span id="icon-open"><i class="fas fa-bars text-sm" aria-hidden="true"></i></span>
+                        <span id="icon-close" class="hidden"><i class="fas fa-times text-sm" aria-hidden="true"></i></span>
                     </button>
                 </div>
             </div>
         </nav>
 
+        <!-- Mobile Drawer -->
         <div class="lg:hidden hidden bg-b-surface border-t border-b-border" id="mobile-menu">
-            <div class="px-2 pt-2 pb-3 space-y-1 sm:px-3">
-                <a href="../index.html" class="text-gray-400 hover:bg-b-surface hover:text-white block px-3 py-3 rounded-md text-base font-medium transition-all">Home</a>
-                <a href="../index.html#roadmap" class="text-gray-400 hover:bg-b-surface hover:text-white block px-3 py-3 rounded-md text-base font-medium transition-all">Roadmap</a>
-                <a href="../index.html#courses" class="text-gray-400 hover:bg-b-surface hover:text-white block px-3 py-3 rounded-md text-base font-medium transition-all">Courses</a>
-                <a href="../index.html#tools" class="text-gray-400 hover:bg-b-surface hover:text-white block px-3 py-3 rounded-md text-base font-medium transition-all">Tools</a>
-                <a href="../index.html#references" class="text-gray-400 hover:bg-b-surface hover:text-white block px-3 py-3 rounded-md text-base font-medium transition-all">Library</a>
-                <a href="../index.html#experts" class="text-gray-400 hover:bg-b-surface hover:text-white block px-3 py-3 rounded-md text-base font-medium transition-all">Experts</a>
-                <a href="about.html" class="bg-b-surface text-white block px-3 py-3 rounded-md text-base font-medium border-l-4 border-b-primary" aria-current="page">About</a>
+            <div class="px-4 py-4 space-y-1">
+                <a href="../index.html" class="block px-3 py-2.5 rounded-xl text-sm font-medium text-b-muted hover:text-white hover:bg-b-surface-card transition-colors">Home</a>
+                <a href="../index.html#roadmap" class="block px-3 py-2.5 rounded-xl text-sm font-medium text-b-muted hover:text-white hover:bg-b-surface-card transition-colors">Roadmap</a>
+                <a href="../index.html#courses" class="block px-3 py-2.5 rounded-xl text-sm font-medium text-b-muted hover:text-white hover:bg-b-surface-card transition-colors">Courses</a>
+                <a href="../index.html#tools" class="block px-3 py-2.5 rounded-xl text-sm font-medium text-b-muted hover:text-white hover:bg-b-surface-card transition-colors">Tools</a>
+                <a href="../index.html#references" class="block px-3 py-2.5 rounded-xl text-sm font-medium text-b-muted hover:text-white hover:bg-b-surface-card transition-colors">Library</a>
+                <a href="about.html" class="block px-3 py-2.5 rounded-xl text-sm font-semibold text-white bg-b-surface-card" aria-current="page">About</a>
+                <div class="pt-3 mt-2 border-t border-b-border">
+                    <a href="auth.html?mode=signup" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-b-primary text-b-bg font-bold text-sm">
+                        <span>Get Started</span>
+                        <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i>
+                    </a>
+                </div>
             </div>
         </div>
     </header>
 
-    <!-- Main Content -->
-    <main class="container mx-auto max-w-7xl px-2.5 sm:px-6 lg:px-8 py-6 sm:py-12 md:py-20">
+    <main class="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 sm:py-16 md:py-20 space-y-14 sm:space-y-16">
 
-        <!-- Hero Section -->
-        <section class="mb-24 text-center animate-fade-in-up relative">
-            <div class="absolute top-0 left-1/2 transform -translate-x-1/2 w-96 h-96 bg-b-primary opacity-5 rounded-full blur-3xl -z-10"></div>
-
-            <div class="inline-block mb-8 animate-float">
-                <div class="w-24 h-24 bg-gradient-to-br from-b-primary to-b-hl-light rounded-3xl flex items-center justify-center shadow-2xl overflow-hidden border border-white/10" style="animation: pulse-glow 2s infinite;">
-                    <img src="../assets/icons/zdc-icon-192.png" alt="ZDC" class="w-full h-full object-contain p-2">
-                </div>
+        <!-- 01. Editorial Hero & Animated Section Tabs -->
+        <header id="about" aria-labelledby="about-story-headline" class="space-y-8">
+            <div class="max-w-3xl space-y-5">
+                <p id="about-institution-meta" class="text-xs font-mono text-b-muted tracking-wider">
+                    Non-profit organisation · Electronics · Zagazig, Sharkia, Egypt
+                </p>
+                <h1 id="about-story-headline" class="text-4xl sm:text-5xl lg:text-6xl font-black font-display tracking-tight leading-[1.08] headline-gradient">
+                    Bridging Academic Foundations and Production Silicon
+                </h1>
+                <p id="about-story-lead" class="text-base sm:text-xl text-b-text/90 leading-relaxed max-w-2xl">
+                    ZDC is a dynamic and vibrant center dedicated to the fascinating field of digital IC design.
+                </p>
             </div>
 
-            <h1 class="text-5xl md:text-7xl font-extrabold mb-4 gradient-text leading-tight">
-                About ZDC
-            </h1>
-            <p class="text-sm font-mono uppercase tracking-[0.25em] text-teal-400 mb-8">Zagazig Digital Community</p>
-
-            <div class="max-w-4xl mx-auto gradient-border rounded-3xl p-1 shadow-2xl">
-                <div class="bg-b-surface rounded-3xl p-8 md:p-12">
-                    <p class="text-xl md:text-2xl text-gray-300 leading-relaxed mb-6">
-                        In the world of <span class="text-b-hl-light font-bold">Digital IC Design</span>, knowledge exists everywhere—but it is often fragmented and hard to navigate.
-                    </p>
-                    <div class="w-20 h-1 bg-gradient-to-r from-b-primary to-b-hl-light mx-auto mb-6 rounded-full"></div>
-                    <p class="text-lg md:text-xl text-gray-400 leading-relaxed">
-                        <span class="text-b-hl-green font-bold text-2xl">ZDC</span> was built to be your engineering compass. Our goal is not just to gather references, but to organize them into a clear, step-by-step curriculum that takes you from fundamentals to real silicon-ready projects.
-                    </p>
+            <!-- Animated Icon-Equipped Section Tabs -->
+            <div class="pt-2 min-w-0 w-full">
+                <div
+                    id="about-section-tabs"
+                    role="tablist"
+                    aria-label="About ZDC sections"
+                    class="zdc-tab-rail"
+                >
+                    <span class="zdc-tab-indicator" data-tab-indicator aria-hidden="true"></span>
+                    <button
+                        type="button"
+                        role="tab"
+                        id="about-tab-overview"
+                        aria-controls="about-overview"
+                        aria-selected="true"
+                        data-tab-target="about-overview"
+                        class="zdc-tab-btn is-active"
+                    >
+                        <i class="fas fa-microchip" aria-hidden="true"></i>
+                        <span>About ZDC</span>
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        id="about-tab-vision"
+                        aria-controls="vision"
+                        aria-selected="false"
+                        data-tab-target="vision"
+                        class="zdc-tab-btn"
+                    >
+                        <i class="fas fa-compass" aria-hidden="true"></i>
+                        <span>Vision &amp; Mission</span>
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        id="about-tab-board"
+                        aria-controls="board"
+                        aria-selected="false"
+                        data-tab-target="board"
+                        class="zdc-tab-btn"
+                    >
+                        <i class="fas fa-users" aria-hidden="true"></i>
+                        <span>Executive Board</span>
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        id="about-tab-committees"
+                        aria-controls="committees"
+                        aria-selected="false"
+                        data-tab-target="committees"
+                        class="zdc-tab-btn"
+                    >
+                        <i class="fas fa-sitemap" aria-hidden="true"></i>
+                        <span>Committees</span>
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        id="about-tab-contributors"
+                        aria-controls="contributors"
+                        aria-selected="false"
+                        data-tab-target="contributors"
+                        class="zdc-tab-btn"
+                    >
+                        <i class="fas fa-code-branch" aria-hidden="true"></i>
+                        <span>Contributors</span>
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        id="about-tab-advisors"
+                        aria-controls="advisors"
+                        aria-selected="false"
+                        data-tab-target="advisors"
+                        class="zdc-tab-btn"
+                    >
+                        <i class="fas fa-graduation-cap" aria-hidden="true"></i>
+                        <span>Professors &amp; Mentors</span>
+                    </button>
                 </div>
             </div>
-        </section>
+        </header>
 
-        <!-- Creator Section -->
-        <section class="mb-28 animate-fade-in-up stagger-1">
-            <div class="text-center mb-16">
-                <div class="inline-flex items-center gap-3 mb-4 bg-b-surface px-6 py-3 rounded-full border border-b-border">
-                    <i data-feather="star" class="w-6 h-6 text-b-hl-yellow"></i>
-                    <h2 class="text-3xl md:text-4xl font-bold text-white">Platform Founder</h2>
-                </div>
-                <p class="text-gray-400 mt-4 text-lg">The engineer who architected and launched ZDC</p>
-            </div>
-
-            <div id="creator-container" class="flex justify-center"></div>
-        </section>
-
-        <!-- Core Contributors Section -->
-        <section class="mb-28 animate-fade-in-up stagger-2">
-            <div class="text-center mb-16">
-                <div class="inline-flex items-center gap-3 mb-4 bg-b-surface px-6 py-3 rounded-full border border-b-border">
-                    <i data-feather="users" class="w-6 h-6 text-b-hl-light"></i>
-                    <h2 class="text-3xl md:text-4xl font-bold text-white">Core Team &amp; Contributors</h2>
-                </div>
-                <p class="text-gray-400 mt-4 text-lg">The engineers who built, structured, and enriched the ZDC platform</p>
-                <div class="w-32 h-1 bg-gradient-to-r from-transparent via-b-hl-light to-transparent mx-auto mt-6 rounded-full"></div>
-            </div>
-
-            <div id="contributors-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 max-w-6xl mx-auto"></div>
-        </section>
-
-        <!-- Professors & Experts Section -->
-        <section class="mb-28 animate-fade-in-up stagger-3">
-            <div class="text-center mb-16">
-                <div class="inline-flex items-center gap-3 mb-4 bg-gradient-to-r from-b-surface to-b-bg px-6 py-3 rounded-full border border-b-hl-green">
-                    <i data-feather="award" class="w-6 h-6 text-b-hl-green"></i>
-                    <h2 class="text-3xl md:text-4xl font-bold text-b-hl-green">Special Thanks to Professors &amp; Experts</h2>
-                </div>
-                <p class="text-gray-400 mt-4 text-lg">Educators and industry engineers who generously shared their knowledge with the community</p>
-                <div class="w-32 h-1 bg-gradient-to-r from-transparent via-b-hl-green to-transparent mx-auto mt-6 rounded-full"></div>
-            </div>
-
-            <div id="experts-container" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6 max-w-6xl mx-auto"></div>
-        </section>
-
-        <!-- Acknowledgments Section -->
-        <section class="text-center max-w-5xl mx-auto animate-fade-in-up stagger-4">
-            <div class="gradient-border rounded-3xl p-1 shadow-2xl">
-                <div class="bg-gradient-to-br from-b-surface via-b-bg to-b-surface rounded-3xl p-10 md:p-16 relative overflow-hidden">
-                    <div class="absolute top-0 right-0 w-64 h-64 bg-b-primary opacity-5 rounded-full -mr-32 -mt-32"></div>
-                    <div class="absolute bottom-0 left-0 w-64 h-64 bg-b-hl-light opacity-5 rounded-full -ml-32 -mb-32"></div>
-
-                    <div class="relative z-10">
-                        <div class="inline-block mb-8">
-                            <div class="w-20 h-20 bg-gradient-to-br from-red-500 to-pink-500 rounded-full flex items-center justify-center shadow-2xl">
-                                <i data-feather="heart" class="w-10 h-10 text-white"></i>
-                            </div>
-                        </div>
-
-                        <h2 class="text-4xl md:text-5xl font-bold mb-8 gradient-text">Acknowledgments</h2>
-
-                        <div class="space-y-6 text-lg md:text-xl text-gray-300 leading-relaxed">
-                            <p>
-                                This platform would not have come to life without the dedication, generosity, and collaborative spirit of every person recognized on this page.
-                            </p>
-                            <p>
-                                Thank you to everyone who contributed their time, technical expertise, course notes, or words of encouragement.
-                            </p>
-                            <p class="text-2xl font-bold text-b-hl-light">
-                                ZDC is the result of a collective community effort built for lasting impact.
-                            </p>
-                        </div>
+        <!-- Animated Tab Panels Stage -->
+        <div id="about-panels-stage" class="min-h-[460px]">
+        <!-- Tab 01: Overview & Engineering Pillars -->
+        <section id="about-overview" role="tabpanel" aria-labelledby="about-tab-overview" class="space-y-10">
+            <!-- 2-Column Editorial Split -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+                <div class="lg:col-span-7 bg-b-surface border border-b-border rounded-2xl overflow-hidden min-h-[260px] sm:min-h-[340px] relative">
+                    <img
+                        src="../src/assets/images/zdc_silicon_editorial_1795293694147.jpg"
+                        alt="Precision silicon microchip wafer resting on a dark engineering workstation"
+                        referrerpolicy="no-referrer"
+                        class="w-full h-full object-cover"
+                    >
+                    <div class="absolute inset-0 bg-gradient-to-t from-[#0D0D0D]/80 via-transparent to-transparent pointer-events-none"></div>
+                    <div class="absolute bottom-4 left-5 right-5 flex items-center justify-between text-xs font-mono text-b-text/90">
+                        <span>Zagazig Digital Community</span>
+                        <span class="text-b-muted">RTL · Verification · FPGA · ASIC</span>
                     </div>
                 </div>
+
+                <div class="lg:col-span-5 bg-b-surface border border-b-border rounded-2xl p-6 sm:p-8 flex flex-col justify-between gap-6">
+                    <div class="space-y-4">
+                        <span class="text-xs font-mono text-b-muted block">About ZDC</span>
+                        <p id="about-story-body" class="text-sm sm:text-[15px] text-b-muted leading-relaxed">
+                            Founded as a non-profit electronics organisation in Zagazig, Sharkia, Egypt, Zagazig Digital Community (ZDC) transforms scattered semiconductor resources into a disciplined, project-driven curriculum.
+                        </p>
+
+                        <dl class="pt-3 border-t border-b-border space-y-2 text-xs">
+                            <div class="flex items-center justify-between gap-3">
+                                <dt class="text-b-muted font-mono">Category</dt>
+                                <dd class="text-b-text font-medium text-right">Non-profit · Electronics</dd>
+                            </div>
+                            <div class="flex items-center justify-between gap-3">
+                                <dt class="text-b-muted font-mono">Location</dt>
+                                <dd class="text-b-text font-medium text-right">Zagazig, Sharkia, Egypt</dd>
+                            </div>
+                            <div class="flex items-center justify-between gap-3">
+                                <dt class="text-b-muted font-mono">Email</dt>
+                                <dd class="text-right truncate">
+                                    <a href="mailto:zagazigdigitalcommunity@gmail.com" class="text-b-primary hover:text-white transition-colors">zagazigdigitalcommunity@gmail.com</a>
+                                </dd>
+                            </div>
+                            <div class="flex items-center justify-between gap-3">
+                                <dt class="text-b-muted font-mono">LinkedIn</dt>
+                                <dd class="text-right">
+                                    <a href="https://www.linkedin.com/company/zdc-zagazig-digital-community/" target="_blank" rel="noopener noreferrer" class="text-b-primary hover:text-white inline-flex items-center gap-1.5 transition-colors">
+                                        <span>ZDC Official Page</span>
+                                        <i class="fas fa-arrow-up-right-from-square text-[10px]" aria-hidden="true"></i>
+                                    </a>
+                                </dd>
+                            </div>
+                            <div class="flex items-center justify-between gap-3">
+                                <dt class="text-b-muted font-mono">GitHub</dt>
+                                <dd class="text-right">
+                                    <a href="https://github.com/ZDC-org" target="_blank" rel="noopener noreferrer" class="text-b-primary hover:text-white inline-flex items-center gap-1.5 transition-colors">
+                                        <span>github.com/ZDC-org</span>
+                                        <i class="fas fa-arrow-up-right-from-square text-[10px]" aria-hidden="true"></i>
+                                    </a>
+                                </dd>
+                            </div>
+                        </dl>
+                    </div>
+
+                    <div class="pt-5 border-t border-b-border flex flex-wrap items-center gap-2.5">
+                        <a href="../index.html#roadmap" class="px-5 py-2.5 rounded-xl bg-b-primary hover:bg-white text-b-bg text-xs sm:text-sm font-bold transition-colors inline-flex items-center gap-2 whitespace-nowrap">
+                            <span>Explore Roadmap</span>
+                            <i class="fas fa-arrow-right text-[11px]" aria-hidden="true"></i>
+                        </a>
+                        <a href="https://github.com/ZDC-org" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-xl bg-b-surface-card hover:bg-b-border border border-b-border text-b-text text-xs sm:text-sm font-semibold transition-colors inline-flex items-center gap-2 whitespace-nowrap">
+                            <i class="fab fa-github text-xs" aria-hidden="true"></i>
+                            <span>GitHub</span>
+                        </a>
+                        <a href="https://www.linkedin.com/company/zdc-zagazig-digital-community/" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-xl bg-b-surface-card hover:bg-b-border border border-b-border text-b-text text-xs sm:text-sm font-semibold transition-colors inline-flex items-center gap-2 whitespace-nowrap">
+                            <i class="fab fa-linkedin-in text-xs" aria-hidden="true"></i>
+                            <span>LinkedIn</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4 Engineering Pillars -->
+            <div id="about-pillars-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"></div>
+        </section>
+
+        <!-- 02. Vision, Mission & Core Values -->
+        <section id="vision" role="tabpanel" aria-labelledby="about-tab-vision" hidden class="hidden space-y-8">
+            <div class="max-w-2xl">
+                <span class="text-xs font-mono text-b-muted block mb-2">01 · Purpose &amp; Direction</span>
+                <h2 id="vision-heading" class="text-3xl sm:text-4xl font-extrabold font-display text-white tracking-tight">
+                    Vision, Mission &amp; Core Values
+                </h2>
+                <p class="text-sm sm:text-base text-b-muted mt-2 leading-relaxed">
+                    The engineering principles guiding our curriculum, student squads, and community operations.
+                </p>
+            </div>
+
+            <!-- Asymmetric Vision (Spotlight Warm Off-White) + Mission (Obsidian Card) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
+                <article id="about-vision-card" class="lg:col-span-6 bento-card-featured rounded-2xl p-7 sm:p-9 flex flex-col justify-between"></article>
+                <article id="about-mission-card" class="lg:col-span-6 bg-b-surface border border-b-border rounded-2xl p-7 sm:p-9 flex flex-col justify-between"></article>
+            </div>
+
+            <!-- 4 Core Values -->
+            <div id="about-values-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"></div>
+        </section>
+
+        <!-- 03. Executive Board -->
+        <section id="board" role="tabpanel" aria-labelledby="about-tab-board" hidden class="hidden space-y-8">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+                <div class="max-w-xl">
+                    <span class="text-xs font-mono text-b-muted block mb-2">02 · Leadership</span>
+                    <h2 id="board-heading" class="text-3xl sm:text-4xl font-extrabold font-display text-white tracking-tight">
+                        Executive Board
+                    </h2>
+                    <p class="text-sm sm:text-base text-b-muted mt-2 leading-relaxed">
+                        The student leaders and technical chairs stewarding ZDC's curriculum, architecture, and squad operations.
+                    </p>
+                </div>
+
+                <div id="about-board-filters" class="flex flex-wrap lg:flex-nowrap items-center gap-2 shrink-0" role="group" aria-label="Filter Executive Board by department"></div>
+            </div>
+
+            <div id="about-board-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+        </section>
+
+        <!-- 04. Engineering Committees -->
+        <section id="committees" role="tabpanel" aria-labelledby="about-tab-committees" hidden class="hidden space-y-8">
+            <div class="max-w-2xl">
+                <span class="text-xs font-mono text-b-muted block mb-2">03 · Organization</span>
+                <h2 id="committees-heading" class="text-3xl sm:text-4xl font-extrabold font-display text-white tracking-tight">
+                    Committees &amp; Technical Tracks
+                </h2>
+                <p class="text-sm sm:text-base text-b-muted mt-2 leading-relaxed">
+                    Six focused working groups maintaining our technical tracks, scientific library, and student mentorship programs.
+                </p>
+            </div>
+
+            <div id="about-committees-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+        </section>
+
+        <!-- 05. Founding Team & Core Contributors -->
+        <section id="contributors" role="tabpanel" aria-labelledby="about-tab-contributors" hidden class="hidden space-y-8">
+            <div class="max-w-2xl">
+                <span class="text-xs font-mono text-b-muted block mb-2">04 · Founding Contributors</span>
+                <h2 id="contributors-heading" class="text-3xl sm:text-4xl font-extrabold font-display text-white tracking-tight">
+                    Core Team &amp; Contributors
+                </h2>
+                <p class="text-sm sm:text-base text-b-muted mt-2 leading-relaxed">
+                    The engineers who authored the initial study drives, structured the datasets, and built the ZDC platform.
+                </p>
+            </div>
+
+            <div id="contributors-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+        </section>
+
+        <!-- 06. Professors, Advisors & Industry Mentors -->
+        <section id="advisors" role="tabpanel" aria-labelledby="about-tab-advisors" hidden class="hidden space-y-6">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+                <div class="max-w-2xl">
+                    <span class="text-xs font-mono text-b-muted block mb-2">05 · Academic &amp; Industry Gratitude</span>
+                    <h2 id="advisors-heading" class="text-3xl sm:text-4xl font-extrabold font-display text-white tracking-tight">
+                        Professors, Advisors &amp; Mentors
+                    </h2>
+                    <p class="text-sm sm:text-base text-b-muted mt-2 leading-relaxed">
+                        Educators, authors, and practicing engineers whose public lectures and open resources power our learning tracks.
+                    </p>
+                </div>
+
+                <div class="text-xs font-mono text-b-muted tabular-nums">
+                    Showing <span id="experts-showing-count" class="text-white font-bold">0</span> educators &amp; mentors
+                </div>
+            </div>
+
+            <!-- Search & Role Filter Toolbar -->
+            <div class="bg-b-surface border border-b-border rounded-2xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <div class="relative flex-1">
+                    <label for="experts-search-input" class="sr-only">Search professors and mentors</label>
+                    <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-b-muted text-xs" aria-hidden="true"></i>
+                    <input
+                        type="search"
+                        id="experts-search-input"
+                        placeholder="Search by name, university, or topic (e.g., VLSI, Razavi, Verification)..."
+                        class="w-full bg-b-bg border border-b-border focus:border-b-primary rounded-xl pl-9 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder:text-b-dim outline-none transition-colors"
+                    >
+                </div>
+                <div class="sm:w-56">
+                    <label for="experts-role-filter" class="sr-only">Filter by role</label>
+                    <select
+                        id="experts-role-filter"
+                        class="w-full bg-b-bg border border-b-border focus:border-b-primary rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white outline-none cursor-pointer"
+                    >
+                        <option value="all">All Roles</option>
+                    </select>
+                </div>
+                <button
+                    id="experts-reset-btn"
+                    type="button"
+                    class="px-4 py-2.5 rounded-xl bg-b-surface-card hover:bg-b-border border border-b-border text-xs font-semibold text-b-text transition-colors whitespace-nowrap shrink-0"
+                >
+                    Reset
+                </button>
+            </div>
+
+            <div id="experts-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+        </section>
+        </div>
+
+        <!-- 07. Acknowledgments & Join CTA -->
+        <section aria-labelledby="ack-heading" class="bg-b-surface border border-b-border rounded-2xl p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
+            <div class="max-w-2xl space-y-3">
+                <span class="text-xs font-mono text-b-muted block">Acknowledgments</span>
+                <h2 id="ack-heading" class="text-2xl sm:text-3xl font-extrabold font-display text-white tracking-tight">
+                    Built by the Community, for Lasting Engineering Impact
+                </h2>
+                <p class="text-sm sm:text-base text-b-muted leading-relaxed">
+                    Thank you to every professor, industry engineer, teaching assistant, and student contributor who shared lecture notes, technical reviews, and honest career guidance. ZDC exists because of open collaboration.
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 shrink-0">
+                <a href="auth.html?mode=signup" class="px-6 py-3 rounded-xl bg-b-primary hover:bg-white text-b-bg text-sm font-bold transition-colors inline-flex items-center gap-2 whitespace-nowrap">
+                    <span>Join ZDC</span>
+                    <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i>
+                </a>
+                <a href="../admin/html/apply.html" class="px-6 py-3 rounded-xl bg-b-surface-card hover:bg-b-border border border-b-border text-b-text text-sm font-semibold transition-colors whitespace-nowrap">
+                    Join the Team
+                </a>
             </div>
         </section>
 
     </main>
 
-    <!-- Footer -->
-    <footer class="bg-b-surface border-t border-b-border mt-32">
-        <div class="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12">
-            <div class="text-center">
-                <div class="flex justify-center items-center gap-2 mb-4">
-                    <i data-feather="heart" class="w-5 h-5 text-red-500"></i>
-                    <p class="text-gray-400">Built with passion to empower engineering students</p>
-                </div>
-                <p class="text-gray-500 text-sm">
-                    &copy; <span id="current-year"></span> ZDC — Zagazig Digital Community | Created by
-                    <a href="https://www.linkedin.com/in/ahmed-m-attia-757aa6292/" target="_blank" rel="noopener noreferrer" class="text-b-primary hover:text-b-hl-light transition-all font-semibold">
-                        Ahmed M. Attia
-                    </a>
-                </p>
+    <!-- Quiet Monochrome Footer -->
+    <footer class="bg-b-bg border-t border-b-border mt-20">
+        <div class="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-b-muted">
+            <div class="flex items-center gap-2.5">
+                <img src="../assets/icons/zdc-icon-192.png" class="w-6 h-6 rounded object-contain" alt="ZDC Logo">
+                <span>&copy; <span id="current-year">2026</span> ZDC — Zagazig Digital Community · Zagazig, Sharkia, Egypt</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-5">
+                <a href="https://github.com/ZDC-org" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors inline-flex items-center gap-1.5">
+                    <i class="fab fa-github text-[11px]" aria-hidden="true"></i>
+                    <span>GitHub</span>
+                </a>
+                <a href="https://www.linkedin.com/company/zdc-zagazig-digital-community/" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors inline-flex items-center gap-1.5">
+                    <i class="fab fa-linkedin-in text-[11px]" aria-hidden="true"></i>
+                    <span>LinkedIn</span>
+                </a>
+                <a href="mailto:zagazigdigitalcommunity@gmail.com" class="hover:text-white transition-colors">zagazigdigitalcommunity@gmail.com</a>
+                <a href="legal/terms.html" class="hover:text-white transition-colors">Terms</a>
+                <a href="legal/privacy.html" class="hover:text-white transition-colors">Privacy</a>
             </div>
         </div>
     </footer>
 
-    <!-- Modal -->
-    <div id="modal-overlay" class="fixed inset-0 w-full h-full z-[100] bg-black bg-opacity-90 modal-backdrop hidden items-center justify-center p-4 transition-all duration-300 opacity-0">
-        <div id="modal-content" class="bg-b-surface border-2 border-b-primary w-full max-w-3xl rounded-3xl shadow-2xl relative max-h-[90vh] overflow-y-auto scrollbar-thin transform scale-95 transition-all duration-300">
-            <button id="modal-close-btn" class="absolute top-6 right-6 w-12 h-12 bg-gradient-to-br from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white rounded-full flex items-center justify-center text-2xl font-bold transition-all z-10 shadow-2xl hover:scale-110">
-                &times;
+    <!-- Accessible Profile Detail Modal -->
+    <div id="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-overlay-title" class="fixed inset-0 z-[100] bg-black/85 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div id="modal-content" class="bg-b-surface border border-b-border w-full max-w-2xl rounded-2xl shadow-2xl relative max-h-[88vh] overflow-y-auto scrollbar-thin">
+            <button
+                id="modal-close-btn"
+                type="button"
+                aria-label="Close profile dialog"
+                class="absolute top-5 right-5 w-10 h-10 rounded-xl bg-b-surface-card hover:bg-b-primary border border-b-border text-b-text hover:text-b-bg flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-b-primary"
+            >
+                <i class="fas fa-times text-sm" aria-hidden="true"></i>
             </button>
-
-            <div id="modal-body" class="p-8 md:p-12"></div>
+            <div id="modal-body" class="p-6 sm:p-8"></div>
         </div>
     </div>
 
-    <script src="../js/about.js"></script>
+    <script type="module" src="../js/about.js"></script>
 </body>
 </html>

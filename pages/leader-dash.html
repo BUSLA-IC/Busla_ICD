@@ -14,7 +14,7 @@
     <meta name="apple-mobile-web-app-title" content="ZDC">
     <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
     
-    <link rel="stylesheet" href="../css/tailwind.min.css">
+    <link rel="stylesheet" href="../css/tailwind.min.css?v=2.3.0">
     <script src="../js/custom-dialogs.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -174,11 +174,11 @@
                     <div class="min-w-0 flex flex-col justify-center">
                         <span class="text-[9px] sm:text-[10px] md:text-xs text-gray-400 leading-none md:mb-0.5">Welcome back,</span>
                         <h2 id="header-user-name" class="text-xs sm:text-sm md:text-base font-bold text-white leading-tight truncate max-w-[110px] sm:max-w-[150px] md:max-w-[180px]"></h2>
-                        <span id="header-user-badge" class="hidden md:inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-teal-500/15 text-teal-300 border border-teal-500/30 uppercase mt-1 w-fit"></span>
+                        <span id="header-user-badge" class="hidden md:inline-block text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-b-surface text-b-primary border border-b-border uppercase mt-1 w-fit"></span>
                     </div>
 
                     <div class="relative shrink-0 hidden md:flex items-center ml-1">
-                        <img id="header-user-badge-img-clear" src="../assets/icons/zdc-icon-192.png" alt="Rank Badge" class="w-10 h-10 md:w-11 md:h-11 object-contain rounded-xl border border-teal-500/30 bg-black/40 p-1 drop-shadow-md transition-transform hover:scale-105">
+                        <img id="header-user-badge-img-clear" src="../assets/icons/zdc-icon-192.png" alt="Rank Shield" class="w-10 h-10 md:w-11 md:h-11 object-cover rounded-xl border border-b-border bg-[#0A0A0A] drop-shadow-md transition-transform hover:scale-105">
                     </div>
                 </div>
             </div>
@@ -781,16 +781,13 @@
                     </button>
                 </div>
 
-                <!-- Scope Switcher: Global / University / Governorate -->
+                <!-- Scope Switcher: Global / University -->
                 <div class="flex w-full sm:w-auto gap-1 bg-black/60 p-1 sm:p-1.5 rounded-xl border border-white/10 overflow-x-auto custom-scroll">
-                    <button onclick="window.switchLeaderboardScope('global')" id="scope-global" class="scope-btn whitespace-nowrap px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs font-bold bg-white/15 text-white border border-white/20 shadow-sm transition-all flex items-center gap-1.5">
+                    <button type="button" onclick="window.switchLeaderboardScope('global')" id="scope-global" class="scope-btn flex-1 sm:flex-none justify-center whitespace-nowrap px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs font-bold bg-white/15 text-white border border-white/20 shadow-sm transition-all flex items-center gap-1.5">
                         <i class="fas fa-globe text-[11px]"></i> <span>Global</span>
                     </button>
-                    <button onclick="window.switchLeaderboardScope('university')" id="scope-university" class="scope-btn whitespace-nowrap px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs font-bold text-gray-400 hover:text-white hover:bg-white/5 border border-transparent transition-all flex items-center gap-1.5">
+                    <button type="button" onclick="window.switchLeaderboardScope('university')" id="scope-university" class="scope-btn flex-1 sm:flex-none justify-center whitespace-nowrap px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs font-bold text-gray-400 hover:text-white hover:bg-white/5 border border-transparent transition-all flex items-center gap-1.5">
                         <i class="fas fa-university text-[11px]"></i> <span>My University</span>
-                    </button>
-                    <button onclick="window.switchLeaderboardScope('governorate')" id="scope-governorate" class="scope-btn whitespace-nowrap px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs font-bold text-gray-400 hover:text-white hover:bg-white/5 border border-transparent transition-all flex items-center gap-1.5">
-                        <i class="fas fa-map-marker-alt text-[11px]"></i> <span>My Governorate</span>
                     </button>
                 </div>
             </div>

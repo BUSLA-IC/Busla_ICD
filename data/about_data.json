@@ -1,89 +1,309 @@
 {
-  "creator": [
+  "organization": {
+    "shortName": "ZDC",
+    "fullName": "Zagazig Digital Community",
+    "category": "Non-profit organisation · Electronics",
+    "institution": "Independent Digital IC Hub · Zagazig, Sharkia, Egypt",
+    "location": "Zagazig, Sharkia, Egypt",
+    "email": "zagazigdigitalcommunity@gmail.com",
+    "linkedin": "https://www.linkedin.com/company/zdc-zagazig-digital-community/",
+    "github": "https://github.com/ZDC-org",
+    "tagline": "ZDC is a dynamic and vibrant center dedicated to the fascinating field of digital IC design.",
+    "founded": "2024",
+    "heroImage": "src/assets/images/zdc_silicon_editorial_1795293694147.jpg"
+  },
+  "about": {
+    "headline": "Bridging Academic Foundations and Production Silicon",
+    "lead": "ZDC is a dynamic and vibrant center dedicated to the fascinating field of digital IC design.",
+    "body": "Rooted in Zagazig, Sharkia, Egypt, Zagazig Digital Community (ZDC) is an independent, non-profit electronics organisation that collaborates openly with university faculty, industry companies, and international educators. Operating with a 60–70% technical focus, rotating leadership, and dual Research & Industry tracks, ZDC empowers students through an open Knowledge Hub, structured study Drive, open-source ZDC-org GitHub repositories, early-year orientation seminars, and hands-on ASIC & protocol design workshops.",
+    "pillars": [
+      {
+        "number": "01",
+        "title": "Research Track & Protocols",
+        "summary": "Collaborative deep-dive hardware projects—starting with distributed multi-block implementations like the Ethernet protocol prototype with guided mentorship."
+      },
+      {
+        "number": "02",
+        "title": "Industry Track & ASIC PnR",
+        "summary": "Production-grade RTL design, functional verification, FPGA prototyping, and expanding workshops in ASIC physical implementation and Place & Route (PnR)."
+      },
+      {
+        "number": "03",
+        "title": "Knowledge Hub & ZDC-org",
+        "summary": "A unified learning hub site, structured technical Drive, and open-source GitHub organization (github.com/ZDC-org) raising well-rounded IC engineers."
+      },
+      {
+        "number": "04",
+        "title": "Orientation & Mindset",
+        "summary": "Mid-year Digital Electronics orientation seminars for prep, 1st-year, and 2nd-year students to build focus, track clarity, and long-term engineering discipline."
+      }
+    ]
+  },
+  "vision": {
+    "label": "Our Vision",
+    "headline": "An Independent Hub Connected to Academia and Silicon Industry",
+    "statement": "To establish Zagazig Digital Community as a resilient, independent center for Digital IC Design—collaborating openly with university professors, semiconductor companies, and global educators while raising focused, well-rounded engineers capable of building meaningful hardware systems.",
+    "highlights": [
+      "Independent identity with open, resilient collaboration across universities and industry",
+      "Dual-track engineering culture uniting Research prototypes and Industry-grade ASIC flows",
+      "Rotating leadership model ensuring sustained momentum across every student generation"
+    ]
+  },
+  "mission": {
+    "label": "Our Mission",
+    "headline": "Build Focus. Engineer Real Systems. Share Openly.",
+    "statement": "We pair a 60–70% technical focus with agile 30–40% operational governance—giving students an accessible Knowledge Base, curated Drive, and ZDC-org GitHub ecosystem before guiding them into distributed multi-block projects and ASIC physical design workshops.",
+    "commitments": [
+      "Run Research and Industry tracks with distributed block ownership and direct mentorship",
+      "Host mid-year Digital Electronics orientation seminars for prep, 1st, and 2nd-year students",
+      "Expand hands-on workshops into ASIC flow, Place & Route (PnR), and physical implementation"
+    ]
+  },
+  "values": [
+    {
+      "number": "01",
+      "title": "Technical First (60–70%)",
+      "description": "Engineering depth drives everything we do—keeping bureaucracy light so most team energy goes into RTL, protocol architecture, verification, and ASIC labs."
+    },
+    {
+      "number": "02",
+      "title": "Independent Yet Connected",
+      "description": "ZDC stays agile and independent while collaborating openly with university faculty, industry partners, and professors across Egypt and abroad."
+    },
+    {
+      "number": "03",
+      "title": "Rotating Leadership",
+      "description": "Rotating ownership keeps the community resilient against schedule shifts, encouraging members to step forward with new ideas and guide track progress."
+    },
+    {
+      "number": "04",
+      "title": "Focused Student Mindset",
+      "description": "Through early orientation talks and a structured Knowledge Base, we help students cut through distraction and commit deeply to digital hardware engineering."
+    }
+  ],
+  "board": [
+    {
+      "id": "ta_mohammed_salah",
+      "name": { "en": "TA Mohammed Salah Aboshohsa" },
+      "boardRole": "Faculty Advisor & Institutional Lead",
+      "title": { "en": "Teaching Assistant | Institutional Representation & Track Governance" },
+      "department": "executive",
+      "committee": "Institutional & Strategy Lead",
+      "term": "2026 – Present",
+      "imageUrl": "",
+      "bio": { "en": "Teaching Assistant and strategic mentor guiding ZDC's institutional identity, academic representation, and resilient team governance." },
+      "role": { "en": "Leads ZDC's managerial backbone and institutional representation, championing the dual Research & Industry track split, rotating leadership model, and a disciplined 60–70% technical to 30–40% managerial balance." },
+      "focusAreas": ["Institutional Identity", "Research & Industry Tracks", "Rotating Leadership"],
+      "socials": [
+        { "name": "LinkedIn", "url": "https://www.linkedin.com/company/zdc-zagazig-digital-community/" }
+      ]
+    },
     {
       "id": "ahmed_attia",
       "name": { "en": "Ahmed Mohamed Attia" },
-      "title": { "en": "Platform Founder | Electronics & Comm. Engineering Student" },
-      "imageUrl": "https://placehold.co/400x400/006A67/F6F6F6?text=AMA",
-      "bio": { "en": "Student at the Faculty of Engineering, Electronics and Communications Department, Zagazig University. Passionate about IC Design and Digital Systems." },
-      "role": { "en": "Founder and developer of ZDC (Zagazig Digital Community). Focused on organizing scattered Digital IC Design knowledge into a clear, structured roadmap to help students launch their engineering careers." },
+      "boardRole": "Co-Lead & Knowledge Hub Architect",
+      "title": { "en": "Platform Lead | Digital IC Hub, Drive & ZDC-org Infrastructure" },
+      "department": "executive",
+      "committee": "Knowledge Base & ZDC-org Hub",
+      "term": "2024 – Present",
+      "imageUrl": "",
+      "bio": { "en": "Electronics and Communications Engineering student building ZDC's digital knowledge hub, structured roadmaps, and open-source engineering ecosystem." },
+      "role": { "en": "Architects and maintains the ZDC Knowledge Base web hub, organized study Drive, and ZDC-org GitHub organization so students progress smoothly from fundamentals to active track projects." },
+      "focusAreas": ["Knowledge Hub & LMS", "ZDC-org GitHub", "Digital IC Roadmap"],
       "socials": [
         { "name": "LinkedIn", "url": "https://www.linkedin.com/in/ahmed-m-attia-757aa6292/" },
-        { "name": "GitHub", "url": "https://github.com/Ahm3d0x" },
-        { "name": "Email", "url": "mailto:ahm3d.m.attia@gmail.com" }
+        { "name": "GitHub", "url": "https://github.com/ZDC-org" },
+        { "name": "Email", "url": "mailto:zagazigdigitalcommunity@gmail.com" }
       ]
-    }
-  ],
-  "mainContributor": [
+    },
     {
-      "id": "yousef_sherif",
-      "name": { "en": "Eng. Yousef Sherif" },
-      "title": { "en": "Owner of the Main Content Drive" },
-      "imageUrl": "https://placehold.co/400x400/A2D5C6/000000?text=YS",
-      "bio": { "en": "Verification Engineer at ICpedia (Synopsys Contractor) and former TA at AUC. Yousef is the primary source of the rich scientific curriculum upon which ZDC was built." },
-      "role": { "en": "Compiled, reviewed, and organized the Comprehensive Guide to Digital IC Design and its supporting materials. ZDC serves as an interactive platform bringing this curriculum to life." },
+      "id": "omar_mongy",
+      "name": { "en": "Omar Mongy" },
+      "boardRole": "Protocol Architecture & Collaboration Lead",
+      "title": { "en": "Research Track | Multi-Block Hardware Systems & External Outreach" },
+      "department": "technical",
+      "committee": "Research Track — Protocol Systems",
+      "term": "2026 – Present",
+      "imageUrl": "",
+      "bio": { "en": "Core ZDC engineer focused on large-scale hardware protocol architecture and open external collaboration with industry teams, students, and international professors." },
+      "role": { "en": "Champions flagship collaborative Research Track projects—starting with the distributed multi-block Ethernet protocol implementation—coordinating block allocation, mentorship, and cross-institutional partnerships." },
+      "focusAreas": ["Ethernet Protocol Prototype", "Distributed Block Mentorship", "External Collaboration"],
       "socials": [
-        { "name": "LinkedIn", "url": "https://www.linkedin.com/in/yousef-sherif-6343b219b/" },
-        { "name": "Facebook", "url": "https://www.facebook.com/eng.yousef.sherif/" },
-        { "name": "Email", "url": "mailto:shirefy49@gmail.com" }
+        { "name": "GitHub", "url": "https://github.com/ZDC-org" }
+      ]
+    },
+    {
+      "id": "fatma_zakaria",
+      "name": { "en": "Fatma Zakaria" },
+      "boardRole": "Research & ASIC Implementation Lead",
+      "title": { "en": "Digital IC Design | Research Track & Physical Design Workshops" },
+      "department": "technical",
+      "committee": "ASIC & Physical Implementation",
+      "term": "2026 – Present",
+      "imageUrl": "",
+      "bio": { "en": "Core ZDC technical team member focused on digital IC research execution, structured engineering study paths, and back-end ASIC workflows." },
+      "role": { "en": "Drives technical execution across ZDC's Research Track and supports the community's expansion into hands-on ASIC workshops covering synthesis, Place & Route (PnR), and physical implementation." },
+      "focusAreas": ["ASIC Physical Design", "PnR Workshops", "Research Execution"],
+      "socials": [
+        { "name": "GitHub", "url": "https://github.com/ZDC-org" }
+      ]
+    },
+    {
+      "id": "khalid",
+      "name": { "en": "Khalid" },
+      "boardRole": "Academic Partnerships & Outreach Lead",
+      "title": { "en": "University Relations & Engineering Branch Collaboration" },
+      "department": "operations",
+      "committee": "Institutional Relations & Governance",
+      "term": "2026 – Present",
+      "imageUrl": "",
+      "bio": { "en": "Core ZDC organizer dedicated to strengthening faculty collaboration models and sustainable community identity." },
+      "role": { "en": "Shapes ZDC's academic collaboration framework—drawing inspiration from successful university student branches to connect students with professors while keeping ZDC agile and independent." },
+      "focusAreas": ["Faculty Collaboration", "Community Identity", "Technical Partnerships"],
+      "socials": [
+        { "name": "LinkedIn", "url": "https://www.linkedin.com/company/zdc-zagazig-digital-community/" }
+      ]
+    },
+    {
+      "id": "mohammed_abdulrahman",
+      "name": { "en": "Mohammed Abdulrahman" },
+      "boardRole": "Student Orientation & Onboarding Lead",
+      "title": { "en": "Early-Year Outreach, Orientation Seminars & Mindset Building" },
+      "department": "operations",
+      "committee": "Orientation & Student Mindset",
+      "term": "2026 – Present",
+      "imageUrl": "",
+      "bio": { "en": "Core ZDC member focused on helping undergraduate students overcome distraction and build a clear, focused entry into digital electronics." },
+      "role": { "en": "Leads mid-year Digital Electronics orientation seminars for prep, 1st-year, and 2nd-year students, guiding newcomers through the Knowledge Base until they are ready to join project teams." },
+      "focusAreas": ["Orientation Seminars", "Student Mindset", "Junior Onboarding"],
+      "socials": [
+        { "name": "LinkedIn", "url": "https://www.linkedin.com/company/zdc-zagazig-digital-community/" }
       ]
     }
   ],
+  "committees": [
+    {
+      "code": "C-01",
+      "name": "Research Track — Protocol Systems",
+      "lead": "Flagship: Ethernet Prototype",
+      "description": "Deep-dive hardware research where members study protocol specifications, split architectural blocks across the team, and implement verified prototypes with mentorship.",
+      "deliverables": "Ethernet prototype, research briefs, block RTL"
+    },
+    {
+      "code": "C-02",
+      "name": "Industry Track — RTL & Verification",
+      "lead": "Production Engineering Standards",
+      "description": "Hands-on industry workflows spanning synthesizable SystemVerilog, functional verification, FPGA prototyping, and real-world engineering design reviews.",
+      "deliverables": "Industry projects, verification benches, reviews"
+    },
+    {
+      "code": "C-03",
+      "name": "ASIC & Physical Implementation",
+      "lead": "PnR & Back-End Workshops",
+      "description": "Expanding ZDC's technical workshops into logic synthesis, static timing analysis, floorplanning, Place & Route (PnR), and physical implementation flows.",
+      "deliverables": "ASIC PnR workshops, RTL-to-GDSII labs"
+    },
+    {
+      "code": "C-04",
+      "name": "Knowledge Base & ZDC-org Hub",
+      "lead": "Hub Site · Drive · GitHub",
+      "description": "Maintains the ZDC Knowledge Hub website, structured study Drive, and open-source github.com/ZDC-org repositories to raise well-rounded incoming engineers.",
+      "deliverables": "Knowledge Hub, curated Drive, ZDC-org repos"
+    },
+    {
+      "code": "C-05",
+      "name": "Orientation & Student Mindset",
+      "lead": "Prep, 1st & 2nd Year Outreach",
+      "description": "Organizes mid-year Digital Electronics orientation seminars so early-year students understand the IC design track, build focus, and know what to expect.",
+      "deliverables": "Mid-year seminars, onboarding roadmaps"
+    },
+    {
+      "code": "C-06",
+      "name": "Institutional Relations & Governance",
+      "lead": "Rotating Leadership · Partnerships",
+      "description": "Coordinates unofficial university collaboration, faculty and industry relationships, rotating leadership cycles, and a balanced 60–70% technical cadence.",
+      "deliverables": "Faculty outreach, rotating leadership, events"
+    }
+  ],
+  "creator": [
+    {
+      "id": "ta_mohammed_salah",
+      "name": { "en": "TA Mohammed Salah Aboshohsa" },
+      "title": { "en": "Faculty Advisor & Institutional Lead" },
+      "imageUrl": "",
+      "bio": { "en": "Teaching Assistant guiding ZDC's institutional identity, dual Research & Industry tracks, and rotating leadership structure." },
+      "role": { "en": "Steers institutional representation, academic collaboration, and ZDC's balanced 60–70% technical to 30–40% managerial operating model." },
+      "socials": [
+        { "name": "LinkedIn", "url": "https://www.linkedin.com/company/zdc-zagazig-digital-community/" }
+      ]
+    },
+    {
+      "id": "ahmed_attia",
+      "name": { "en": "Ahmed Mohamed Attia" },
+      "title": { "en": "Co-Lead & Knowledge Hub Architect" },
+      "imageUrl": "",
+      "bio": { "en": "Electronics and Communications Engineering student building ZDC's digital knowledge hub, structured curriculum, and open-source tooling." },
+      "role": { "en": "Builds and maintains the ZDC Knowledge Hub site, organized study Drive, and github.com/ZDC-org repositories." },
+      "socials": [
+        { "name": "LinkedIn", "url": "https://www.linkedin.com/in/ahmed-m-attia-757aa6292/" },
+        { "name": "GitHub", "url": "https://github.com/ZDC-org" },
+        { "name": "Email", "url": "mailto:zagazigdigitalcommunity@gmail.com" }
+      ]
+    }
+  ],
+  "mainContributor": [],
   "contributors": [
     {
-      "id": "ziad_mohammed",
-      "name": { "en": "Eng. Ziad Mohammed" },
-      "title": { "en": "Contributor to Data Organization & Content Structure" },
-      "imageUrl": "https://placehold.co/400x400/006A67/FFFFFF?text=ZM",
-      "bio": { "en": "Electrical Engineering Student interested in digital systems and data architecture. Contributed significantly to coordinating content and structuring the internal datasets for ZDC." },
-      "role": { "en": "Played a pivotal role in arranging, formatting, and cleaning the data powering ZDC modules so every section remains consistent and easy to navigate." },
+      "id": "omar_mongy",
+      "name": { "en": "Omar Mongy" },
+      "title": { "en": "Protocol Architecture & External Collaboration Lead" },
+      "imageUrl": "",
+      "bio": { "en": "Core engineer driving multi-block Research Track projects and open collaboration with industry teams and international professors." },
+      "role": { "en": "Leads flagship distributed hardware initiatives such as the Ethernet protocol prototype and block-level mentorship." },
       "socials": [
-        { "name": "LinkedIn", "url": "https://www.linkedin.com/in/ziad-muhammed-1b71a434b/" }
+        { "name": "GitHub", "url": "https://github.com/ZDC-org" }
       ]
     },
     {
-      "id": "yaseen_salah",
-      "name": { "en": "Eng. Yaseen Salah" },
-      "title": { "en": "Content Contributor" },
-      "imageUrl": "https://placehold.co/400x400/E6FF94/000000?text=YS",
-      "bio": { "en": "Active contributor in technical content compilation." },
-      "role": { "en": "Provided valuable feedback and helped curate key resources to enrich the engineering guide." },
-      "socials": []
+      "id": "fatma_zakaria",
+      "name": { "en": "Fatma Zakaria" },
+      "title": { "en": "Research & ASIC Implementation Lead" },
+      "imageUrl": "",
+      "bio": { "en": "Core engineering team member advancing ZDC's Research Track execution and back-end ASIC physical design initiatives." },
+      "role": { "en": "Supports technical track delivery and ZDC's expansion into hands-on ASIC Place & Route (PnR) workshops." },
+      "socials": [
+        { "name": "GitHub", "url": "https://github.com/ZDC-org" }
+      ]
     },
     {
-      "id": "fatma_ali",
-      "name": { "en": "Eng. Fatma Ali" },
-      "title": { "en": "Content Contributor" },
-      "imageUrl": "https://placehold.co/400x400/FFF4B7/000000?text=FA",
-      "bio": { "en": "Active contributor in technical content compilation." },
-      "role": { "en": "Provided valuable guidance and specialized references in MATLAB and Verification." },
-      "socials": []
+      "id": "khalid",
+      "name": { "en": "Khalid" },
+      "title": { "en": "Academic Partnerships & Outreach Lead" },
+      "imageUrl": "",
+      "bio": { "en": "Core team member developing sustainable faculty partnerships and student engineering community collaborations." },
+      "role": { "en": "Helps shape ZDC's resilient academic collaboration model while preserving its independent identity." },
+      "socials": [
+        { "name": "LinkedIn", "url": "https://www.linkedin.com/company/zdc-zagazig-digital-community/" }
+      ]
     },
     {
-      "id": "moumen_sameh",
-      "name": { "en": "Eng. Moumen Sameh" },
-      "title": { "en": "Content Contributor" },
-      "imageUrl": "https://placehold.co/400x400/CFFFE2/000000?text=MS",
-      "bio": { "en": "Active contributor in technical content compilation." },
-      "role": { "en": "Shared his graduation project experience and practical advice for engineering students." },
-      "socials": []
+      "id": "mohammed_abdulrahman",
+      "name": { "en": "Mohammed Abdulrahman" },
+      "title": { "en": "Student Orientation & Onboarding Lead" },
+      "imageUrl": "",
+      "bio": { "en": "Core organizer focused on early-year student outreach, engineering focus, and structured onboarding into Digital IC Design." },
+      "role": { "en": "Coordinates mid-year Digital Electronics orientation seminars for prep, 1st-year, and 2nd-year cohorts." },
+      "socials": [
+        { "name": "LinkedIn", "url": "https://www.linkedin.com/company/zdc-zagazig-digital-community/" }
+      ]
     }
   ],
   "experts": [
     {
-      "id": "yousef_sherif",
-      "name": { "en": "Eng. Yousef Sherif" },
-      "title": { "en": "Digital Verification Engineer" },
-      "imageUrl": "https://placehold.co/400x400/A2D5C6/000000?text=YS",
-      "bio": { "en": "Primary content creator and expert in Verification and FPGA domains." },
-      "role": { "en": "Instructor & Content Creator" },
-      "socials": []
-    },
-    {
       "id": "kareem_waseem",
       "name": { "en": "Eng. Kareem Waseem" },
       "title": { "en": "Digital Design Engineer" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=KW",
+      "imageUrl": "",
       "bio": { "en": "Provider of orientation sessions and diplomas in Digital Design." },
       "role": { "en": "Instructor & Mentor" },
       "socials": []
@@ -92,7 +312,7 @@
       "id": "tarek_eldeeb",
       "name": { "en": "Eng. Tarek Eldeeb" },
       "title": { "en": "FPGA Engineer" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=TE",
+      "imageUrl": "",
       "bio": { "en": "Former instructor at Valeo and FPGA expert." },
       "role": { "en": "Instructor" },
       "socials": []
@@ -101,7 +321,7 @@
       "id": "amr_wassal",
       "name": { "en": "Dr. Amr Wassal" },
       "title": { "en": "Professor at Cairo University" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=AW",
+      "imageUrl": "",
       "bio": { "en": "Known for foundational orientation lectures on the semiconductor and electronics industry." },
       "role": { "en": "Professor" },
       "socials": []
@@ -110,25 +330,16 @@
       "id": "diaa_khalil",
       "name": { "en": "Dr. Diaa Eldeen Khalil" },
       "title": { "en": "Professor & VLSI Expert" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=DK",
+      "imageUrl": "",
       "bio": { "en": "Professor at Ain Shams University, known for valuable ASIC Flow and VLSI lectures." },
       "role": { "en": "Professor" },
-      "socials": []
-    },
-    {
-      "id": "yaseen_salah",
-      "name": { "en": "Eng. Yaseen Salah" },
-      "title": { "en": "Engineer & Content Contributor" },
-      "imageUrl": "https://placehold.co/400x400/E6FF94/000000?text=YS",
-      "bio": { "en": "Summarized key lectures and prepared concise study notes for students." },
-      "role": { "en": "Content Contributor" },
       "socials": []
     },
     {
       "id": "ayman_wahba",
       "name": { "en": "Dr. Ayman Wahba" },
       "title": { "en": "Professor of Computer Engineering" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=AW",
+      "imageUrl": "",
       "bio": { "en": "Professor at Ain Shams University whose Logic Design and Verification courses are essential references." },
       "role": { "en": "Professor" },
       "socials": []
@@ -137,7 +348,7 @@
       "id": "rizk_tawfik",
       "name": { "en": "Eng. Rizk Tawfik" },
       "title": { "en": "Engineer & Instructor" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=RT",
+      "imageUrl": "",
       "bio": { "en": "Widely known for teaching Logic Design tutorials and problem-solving sessions." },
       "role": { "en": "Teaching Assistant" },
       "socials": []
@@ -146,7 +357,7 @@
       "id": "ahmed_abouelhamayed",
       "name": { "en": "Eng. Ahmed AbouElhamayed" },
       "title": { "en": "Engineer & Instructor" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=AA",
+      "imageUrl": "",
       "bio": { "en": "Widely known for teaching Logic Design tutorials and practical exercises." },
       "role": { "en": "Teaching Assistant" },
       "socials": []
@@ -155,7 +366,7 @@
       "id": "mohamed_maher",
       "name": { "en": "Eng. Mohamed Maher" },
       "title": { "en": "Engineer & Instructor" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=MM",
+      "imageUrl": "",
       "bio": { "en": "Creator of educational series in Logic Design and Computer Organization." },
       "role": { "en": "Instructor" },
       "socials": []
@@ -164,7 +375,7 @@
       "id": "yousef_walid",
       "name": { "en": "Dr. Yousef Walid" },
       "title": { "en": "Professor" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=YW",
+      "imageUrl": "",
       "bio": { "en": "Recognized for clear instruction in Logic Design, especially Finite State Machines (FSM)." },
       "role": { "en": "Professor" },
       "socials": []
@@ -173,7 +384,7 @@
       "id": "walid_issa",
       "name": { "en": "Eng. Walid Issa" },
       "title": { "en": "Electronics Expert" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=WI",
+      "imageUrl": "",
       "bio": { "en": "Known for teaching practical and digital electronics." },
       "role": { "en": "Instructor" },
       "socials": []
@@ -182,7 +393,7 @@
       "id": "sameh_ibrahim",
       "name": { "en": "Dr. Sameh Ibrahim" },
       "title": { "en": "Professor" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=SI",
+      "imageUrl": "",
       "bio": { "en": "Focuses on building and analyzing digital circuits." },
       "role": { "en": "Professor" },
       "socials": []
@@ -191,7 +402,7 @@
       "id": "anas_verilog",
       "name": { "en": "Eng. Anas" },
       "title": { "en": "Verilog Instructor" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=AV",
+      "imageUrl": "",
       "bio": { "en": "Popular beginner-friendly Verilog instruction with hands-on Vivado labs." },
       "role": { "en": "Instructor" },
       "socials": []
@@ -200,7 +411,7 @@
       "id": "adam_teman",
       "name": { "en": "Adam Teman" },
       "title": { "en": "Lecturer & Expert" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=AT",
+      "imageUrl": "",
       "bio": { "en": "Known for in-depth lectures on Verilog, ASIC Flow, and Physical Design." },
       "role": { "en": "Lecturer" },
       "socials": []
@@ -209,7 +420,7 @@
       "id": "paul_franzon",
       "name": { "en": "Paul Franzon" },
       "title": { "en": "Professor at NC State University" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=PF",
+      "imageUrl": "",
       "bio": { "en": "Provides rigorous academic coursework in Hardware Modeling." },
       "role": { "en": "Professor" },
       "socials": []
@@ -218,7 +429,7 @@
       "id": "dr_wathiq",
       "name": { "en": "Dr. Wathiq" },
       "title": { "en": "Professor" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=DW",
+      "imageUrl": "",
       "bio": { "en": "Provides academic lectures covering Computer Organization fundamentals." },
       "role": { "en": "Professor" },
       "socials": []
@@ -227,7 +438,7 @@
       "id": "bassam_gamil",
       "name": { "en": "Dr. Bassam Gamil" },
       "title": { "en": "Professor" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=BG",
+      "imageUrl": "",
       "bio": { "en": "Teaches comprehensive courses in VLSI Design." },
       "role": { "en": "Professor" },
       "socials": []
@@ -236,7 +447,7 @@
       "id": "behzad_razavi",
       "name": { "en": "Prof. Behzad Razavi" },
       "title": { "en": "Professor of Electronics" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=BR",
+      "imageUrl": "",
       "bio": { "en": "Global authority in Microelectronics and Integrated Circuits." },
       "role": { "en": "Professor & Author" },
       "socials": []
@@ -245,7 +456,7 @@
       "id": "azzam_zagzoog",
       "name": { "en": "Dr. Azzam Zagzoog" },
       "title": { "en": "Professor" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=AZ",
+      "imageUrl": "",
       "bio": { "en": "Provides thorough educational series on Electrical Circuits." },
       "role": { "en": "Professor" },
       "socials": []
@@ -254,7 +465,7 @@
       "id": "hesham_omran",
       "name": { "en": "Dr. Hesham Omran" },
       "title": { "en": "Professor of IC Design" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=HO",
+      "imageUrl": "",
       "bio": { "en": "Leading educator in Analog and Digital IC Design." },
       "role": { "en": "Professor" },
       "socials": []
@@ -263,7 +474,7 @@
       "id": "karim_ossama",
       "name": { "en": "Dr. Karim Ossama" },
       "title": { "en": "Professor" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=KO",
+      "imageUrl": "",
       "bio": { "en": "Teaches Digital Integrated Circuits at the transistor level." },
       "role": { "en": "Professor" },
       "socials": []
@@ -272,7 +483,7 @@
       "id": "michael_ibrahim",
       "name": { "en": "Eng. Michael Ibrahim" },
       "title": { "en": "Instructor" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=MI",
+      "imageUrl": "",
       "bio": { "en": "Instructor specializing in Digital Signal Processing (DSP)." },
       "role": { "en": "Instructor" },
       "socials": []
@@ -281,7 +492,7 @@
       "id": "mohamed_khattab",
       "name": { "en": "Dr. Mohamed Khattab" },
       "title": { "en": "Professor of Computer Architecture" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=MK",
+      "imageUrl": "",
       "bio": { "en": "Key academic reference for Computer Architecture courses." },
       "role": { "en": "Professor" },
       "socials": []
@@ -290,7 +501,7 @@
       "id": "hossam_fahmy",
       "name": { "en": "Dr. Hossam Fahmy" },
       "title": { "en": "Professor of Advanced Computer Architecture" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=HF",
+      "imageUrl": "",
       "bio": { "en": "Specializes in advanced architecture topics including Multicore processors and GPUs." },
       "role": { "en": "Professor" },
       "socials": []
@@ -299,7 +510,7 @@
       "id": "ibrahim_qamar",
       "name": { "en": "Dr. Ibrahim Qamar" },
       "title": { "en": "Professor" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=IQ",
+      "imageUrl": "",
       "bio": { "en": "Teaches Computer Architecture courses." },
       "role": { "en": "Professor" },
       "socials": []
@@ -308,7 +519,7 @@
       "id": "sherif_hosny",
       "name": { "en": "Eng. Sherif Hosny" },
       "title": { "en": "Digital Verification Expert" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=SH",
+      "imageUrl": "",
       "bio": { "en": "Delivers specialized diplomas and training in Digital Verification." },
       "role": { "en": "Instructor & Trainer" },
       "socials": []
@@ -317,36 +528,9 @@
       "id": "ali_eltemsah",
       "name": { "en": "Eng. Ali Eltemsah" },
       "title": { "en": "Engineer & Instructor" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=AE",
+      "imageUrl": "",
       "bio": { "en": "Delivers diplomas in ASIC Design and Verification." },
       "role": { "en": "Instructor" },
-      "socials": []
-    },
-    {
-      "id": "fatma_ali",
-      "name": { "en": "Eng. Fatma Ali" },
-      "title": { "en": "Engineer & Contributor" },
-      "imageUrl": "https://placehold.co/400x400/FFF4B7/000000?text=FA",
-      "bio": { "en": "Provided valuable technical notes in ASIC Implementation." },
-      "role": { "en": "Content Contributor" },
-      "socials": []
-    },
-    {
-      "id": "ahmed_abdelazeem",
-      "name": { "en": "Eng. Ahmed Abdelazeem" },
-      "title": { "en": "Engineer" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=AA",
-      "bio": { "en": "Creator of the open-source ASIC Design Roadmap on GitHub." },
-      "role": { "en": "Content Contributor" },
-      "socials": []
-    },
-    {
-      "id": "kareem_elhafi",
-      "name": { "en": "Eng. Kareem Elhafi" },
-      "title": { "en": "Engineer" },
-      "imageUrl": "https://placehold.co/400x400/444/F6F6F6?text=KE",
-      "bio": { "en": "Compiled an extensive library of textbooks and references in IC Design." },
-      "role": { "en": "Content Contributor" },
       "socials": []
     }
   ]
