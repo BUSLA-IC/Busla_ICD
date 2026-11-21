@@ -12,6 +12,7 @@ import {
 } from './community-ui.js';
 import { initSectionTabs } from './section-tabs.js';
 import { initMobileDock } from './mobile-dock.js';
+import { initCircuitBackdrop } from './circuit-backdrop.js';
 
 let cachedAboutData = null;
 let peopleIndex = {};
@@ -24,7 +25,7 @@ function renderAboutPillars(pillars) {
     if (!container || !Array.isArray(pillars)) return;
 
     container.innerHTML = pillars.map(pillar => `
-        <article class="bg-b-surface border border-b-border rounded-2xl p-5 sm:p-6 text-left">
+        <article class="bg-b-surface/35 backdrop-blur-[2px] border border-b-border/80 rounded-2xl p-5 sm:p-6 text-left">
             <span class="text-xs font-mono text-b-muted tabular-nums block mb-2.5">${escapeHtml(pillar.number || '')}</span>
             <h3 class="text-base font-bold font-display text-white tracking-tight mb-2">${escapeHtml(pillar.title || '')}</h3>
             <p class="text-xs sm:text-[13px] text-b-muted leading-relaxed">${escapeHtml(pillar.summary || '')}</p>
@@ -63,18 +64,21 @@ function renderAboutCopy(data) {
     if (leadEl && data?.about?.lead) leadEl.textContent = data.about.lead;
     if (bodyEl && data?.about?.body) bodyEl.textContent = data.about.body;
     if (instEl && data?.organization) {
-        const parts = [
-            data.organization.category || 'Non-profit organisation · Electronics',
-            data.organization.location || 'Zagazig, Sharkia, Egypt'
-        ].filter(Boolean);
-        instEl.textContent = parts.join(' · ');
+        const category = String(data.organization.category || 'Non-profit · Electronics')
+            .replace(/Non-profit organisation/i, 'Non-profit');
+        const location = data.organization.location || 'Zagazig, Sharkia, Egypt';
+        instEl.innerHTML = `
+            <span class="text-b-primary/90 whitespace-nowrap">${escapeHtml(category)}</span>
+            <span class="w-px h-3 bg-b-border shrink-0" aria-hidden="true"></span>
+            <span class="whitespace-nowrap">${escapeHtml(location)}</span>
+        `;
     }
 }
 
 function setupHomeTabs() {
     homeTabsController = initSectionTabs({
         tabIds: ['home-about', 'home-vision', 'home-board', 'home-committees'],
-        railSelectors: ['#home-hero-tabs', '#home-community-tabs'],
+        railSelectors: ['#home-community-tabs'],
         defaultTabId: 'home-about',
         scrollTargetSelector: '#home-community-stage',
         syncHash: true
@@ -91,6 +95,7 @@ function setupHomeTabs() {
 }
 
 export async function initHomeCommunitySections() {
+    initCircuitBackdrop();
     initMobileDock();
 
     const boardGrid = document.getElementById('home-board-grid');

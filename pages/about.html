@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>About ZDC | Vision, Mission & Executive Board — Zagazig Digital Community</title>
     <meta name="description" content="Explore ZDC (Zagazig Digital Community): our mission, vision, core values, Executive Board, engineering committees, and academic advisors in Digital IC Design.">
-    <link rel="stylesheet" href="../css/tailwind.min.css?v=2.6.0">
+    <link rel="stylesheet" href="../css/tailwind.min.css?v=2.7.0">
     <script src="../js/custom-dialogs.js"></script>
     <link rel="icon" type="image/png" href="../assets/icons/zdc-icon-192.png">
     <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
@@ -74,7 +74,7 @@
                         aria-label="Toggle navigation menu"
                         aria-expanded="false"
                         aria-controls="mobile-menu"
-                        class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-xl bg-b-surface border border-b-border text-b-text hover:text-white transition-colors"
+                        class="hidden items-center justify-center w-10 h-10 rounded-xl bg-b-surface border border-b-border text-b-text hover:text-white transition-colors"
                     >
                         <span id="icon-open"><i class="fas fa-bars text-sm" aria-hidden="true"></i></span>
                         <span id="icon-close" class="hidden"><i class="fas fa-times text-sm" aria-hidden="true"></i></span>
@@ -102,14 +102,16 @@
         </div>
     </header>
 
-    <main class="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 sm:py-16 md:py-20 space-y-14 sm:space-y-16">
+    <main class="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-7 pb-12 sm:py-16 md:py-20 space-y-12 sm:space-y-16">
 
         <!-- 01. Editorial Hero & Animated Section Tabs -->
         <header id="about" aria-labelledby="about-story-headline" class="space-y-8">
             <div class="max-w-3xl space-y-5">
-                <p id="about-institution-meta" class="text-xs font-mono text-b-muted tracking-wider">
-                    Non-profit organisation · Electronics · Zagazig, Sharkia, Egypt
-                </p>
+                <div id="about-institution-meta" class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-b-muted">
+                    <span class="text-b-primary/90 whitespace-nowrap">Non-profit · Electronics</span>
+                    <span class="w-px h-3 bg-b-border shrink-0" aria-hidden="true"></span>
+                    <span class="whitespace-nowrap">Zagazig, Sharkia, Egypt</span>
+                </div>
                 <h1 id="about-story-headline" class="text-4xl sm:text-5xl lg:text-6xl font-black font-display tracking-tight leading-[1.08] headline-gradient">
                     Bridging Academic Foundations and Production Silicon
                 </h1>
@@ -124,7 +126,7 @@
                     id="about-section-tabs"
                     role="tablist"
                     aria-label="About ZDC sections"
-                    class="zdc-tab-rail"
+                    class="zdc-tab-rail zdc-tab-rail--6"
                 >
                     <span class="zdc-tab-indicator" data-tab-indicator aria-hidden="true"></span>
                     <button
@@ -137,7 +139,7 @@
                         class="zdc-tab-btn is-active"
                     >
                         <i class="fas fa-microchip" aria-hidden="true"></i>
-                        <span>About ZDC</span>
+                        <span>About</span>
                     </button>
                     <button
                         type="button"
@@ -149,7 +151,7 @@
                         class="zdc-tab-btn"
                     >
                         <i class="fas fa-compass" aria-hidden="true"></i>
-                        <span>Vision &amp; Mission</span>
+                        <span>Vision</span>
                     </button>
                     <button
                         type="button"
@@ -161,7 +163,7 @@
                         class="zdc-tab-btn"
                     >
                         <i class="fas fa-users" aria-hidden="true"></i>
-                        <span>Executive Board</span>
+                        <span>Board</span>
                     </button>
                     <button
                         type="button"
@@ -173,7 +175,7 @@
                         class="zdc-tab-btn"
                     >
                         <i class="fas fa-sitemap" aria-hidden="true"></i>
-                        <span>Committees</span>
+                        <span>Teams</span>
                     </button>
                     <button
                         type="button"
@@ -197,7 +199,7 @@
                         class="zdc-tab-btn"
                     >
                         <i class="fas fa-graduation-cap" aria-hidden="true"></i>
-                        <span>Professors &amp; Mentors</span>
+                        <span>Mentors</span>
                     </button>
                 </div>
             </div>
@@ -216,18 +218,18 @@
                         referrerpolicy="no-referrer"
                         class="w-full h-full object-cover"
                     >
-                    <div class="absolute inset-0 bg-gradient-to-t from-[#0D0D0D]/80 via-transparent to-transparent pointer-events-none"></div>
-                    <div class="absolute bottom-4 left-5 right-5 flex items-center justify-between text-xs font-mono text-b-text/90">
-                        <span>Zagazig Digital Community</span>
-                        <span class="text-b-muted">RTL · Verification · FPGA · ASIC</span>
+                    <div class="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#090909]/95 via-[#090909]/65 to-transparent pointer-events-none"></div>
+                    <div class="absolute inset-x-0 bottom-0 px-4 sm:px-5 py-3.5 sm:py-4 flex flex-col sm:flex-row sm:items-end justify-between gap-1 sm:gap-4">
+                        <span class="text-xs sm:text-[13px] font-semibold text-white tracking-tight whitespace-nowrap">Zagazig Digital Community</span>
+                        <span class="text-[11px] font-mono text-b-primary/85 tracking-wide whitespace-nowrap">RTL · Verification · FPGA · ASIC</span>
                     </div>
                 </div>
 
-                <div class="lg:col-span-5 bg-b-surface border border-b-border rounded-2xl p-6 sm:p-8 flex flex-col justify-between gap-6">
+                <div class="lg:col-span-5 bg-b-surface/35 backdrop-blur-[2px] border border-b-border/80 rounded-2xl p-6 sm:p-8 flex flex-col justify-between gap-6">
                     <div class="space-y-4">
                         <span class="text-xs font-mono text-b-muted block">About ZDC</span>
                         <p id="about-story-body" class="text-sm sm:text-[15px] text-b-muted leading-relaxed">
-                            Founded as a non-profit electronics organisation in Zagazig, Sharkia, Egypt, Zagazig Digital Community (ZDC) transforms scattered semiconductor resources into a disciplined, project-driven curriculum.
+                            Based in Zagazig, Sharkia, Egypt, Zagazig Digital Community (ZDC) is an independent, non-profit electronics organisation collaborating openly with university faculty, industry engineers, and international professors. Run with a 60–70% technical focus and rotating leadership, we turn student curiosity into disciplined hardware engineering.
                         </p>
 
                         <dl class="pt-3 border-t border-b-border space-y-2 text-xs">
@@ -302,7 +304,7 @@
             <!-- Asymmetric Vision (Spotlight Warm Off-White) + Mission (Obsidian Card) -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
                 <article id="about-vision-card" class="lg:col-span-6 bento-card-featured rounded-2xl p-7 sm:p-9 flex flex-col justify-between"></article>
-                <article id="about-mission-card" class="lg:col-span-6 bg-b-surface border border-b-border rounded-2xl p-7 sm:p-9 flex flex-col justify-between"></article>
+                <article id="about-mission-card" class="lg:col-span-6 bg-b-surface/35 backdrop-blur-[2px] border border-b-border/80 rounded-2xl p-7 sm:p-9 flex flex-col justify-between"></article>
             </div>
 
             <!-- 4 Core Values -->
@@ -377,7 +379,7 @@
             </div>
 
             <!-- Search & Role Filter Toolbar -->
-            <div class="bg-b-surface border border-b-border rounded-2xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div class="bg-b-surface/35 backdrop-blur-[2px] border border-b-border/80 rounded-2xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                 <div class="relative flex-1">
                     <label for="experts-search-input" class="sr-only">Search professors and mentors</label>
                     <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-b-muted text-xs" aria-hidden="true"></i>
@@ -411,7 +413,7 @@
         </div>
 
         <!-- 07. Acknowledgments & Join CTA -->
-        <section aria-labelledby="ack-heading" class="bg-b-surface border border-b-border rounded-2xl p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
+        <section aria-labelledby="ack-heading" class="bg-b-surface/35 backdrop-blur-[2px] border border-b-border/80 rounded-2xl p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
             <div class="max-w-2xl space-y-3">
                 <span class="text-xs font-mono text-b-muted block">Acknowledgments</span>
                 <h2 id="ack-heading" class="text-2xl sm:text-3xl font-extrabold font-display text-white tracking-tight">

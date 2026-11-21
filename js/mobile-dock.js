@@ -1,7 +1,8 @@
 import {
     resolveDockActiveTab,
     transitionDockSheet,
-    buildDockUrls
+    buildDockUrls,
+    evaluateSheetDrag
 } from './mobile-dock-core.js';
 
 /**
@@ -38,20 +39,22 @@ export function initMobileDock() {
             aria-hidden="true"
             class="zdc-bottom-sheet"
         >
-            <div class="zdc-sheet-handle" aria-hidden="true"></div>
-            <div class="px-5 pt-1 pb-4 flex items-center justify-between border-b border-b-border">
-                <div>
-                    <h2 class="text-base font-bold font-display text-white tracking-tight">Quick Explore</h2>
-                    <p class="text-xs text-b-muted mt-0.5">Jump straight into ZDC tracks &amp; tools</p>
+            <div data-sheet-drag-handle class="zdc-sheet-drag-zone">
+                <div class="zdc-sheet-handle" aria-hidden="true"></div>
+                <div class="px-5 pt-1 pb-4 flex items-center justify-between border-b border-b-border">
+                    <div>
+                        <h2 class="text-base font-bold font-display text-white tracking-tight">Quick Explore</h2>
+                        <p class="text-xs text-b-muted mt-0.5">Jump straight into ZDC tracks &amp; tools</p>
+                    </div>
+                    <button
+                        type="button"
+                        data-dock-close
+                        aria-label="Close quick actions"
+                        class="w-9 h-9 rounded-xl bg-b-surface-card border border-b-border text-b-muted hover:text-white flex items-center justify-center transition-colors"
+                    >
+                        <i class="fas fa-times text-xs" aria-hidden="true"></i>
+                    </button>
                 </div>
-                <button
-                    type="button"
-                    data-dock-close
-                    aria-label="Close quick actions"
-                    class="w-9 h-9 rounded-xl bg-b-surface-card border border-b-border text-b-muted hover:text-white flex items-center justify-center transition-colors"
-                >
-                    <i class="fas fa-times text-xs" aria-hidden="true"></i>
-                </button>
             </div>
 
             <div class="p-4 space-y-2.5">
@@ -121,23 +124,25 @@ export function initMobileDock() {
             aria-hidden="true"
             class="zdc-bottom-sheet"
         >
-            <div class="zdc-sheet-handle" aria-hidden="true"></div>
-            <div class="px-5 pt-1 pb-4 flex items-center justify-between border-b border-b-border">
-                <div>
-                    <h2 class="text-base font-bold font-display text-white tracking-tight">ZDC Navigation</h2>
-                    <p class="text-xs text-b-muted mt-0.5">Zagazig Digital Community · Non-profit · Electronics</p>
+            <div data-sheet-drag-handle class="zdc-sheet-drag-zone">
+                <div class="zdc-sheet-handle" aria-hidden="true"></div>
+                <div class="px-5 pt-1 pb-4 flex items-center justify-between border-b border-b-border">
+                    <div>
+                        <h2 class="text-base font-bold font-display text-white tracking-tight">ZDC Navigation</h2>
+                        <p class="text-xs text-b-muted mt-0.5">Zagazig Digital Community · Non-profit</p>
+                    </div>
+                    <button
+                        type="button"
+                        data-dock-close
+                        aria-label="Close navigation menu"
+                        class="w-9 h-9 rounded-xl bg-b-surface-card border border-b-border text-b-muted hover:text-white flex items-center justify-center transition-colors"
+                    >
+                        <i class="fas fa-times text-xs" aria-hidden="true"></i>
+                    </button>
                 </div>
-                <button
-                    type="button"
-                    data-dock-close
-                    aria-label="Close navigation menu"
-                    class="w-9 h-9 rounded-xl bg-b-surface-card border border-b-border text-b-muted hover:text-white flex items-center justify-center transition-colors"
-                >
-                    <i class="fas fa-times text-xs" aria-hidden="true"></i>
-                </button>
             </div>
 
-            <div class="p-4 space-y-1.5 max-h-[60vh] overflow-y-auto">
+            <div data-sheet-scroll class="zdc-sheet-scroll p-4 space-y-1.5 max-h-[60vh] overflow-y-auto">
                 <a href="${urls.home}" data-dock-link class="zdc-sheet-row">
                     <span class="zdc-sheet-row-icon"><i class="fas fa-th-large" aria-hidden="true"></i></span>
                     <span class="flex-1 text-sm font-semibold text-white">Home</span>
@@ -220,7 +225,7 @@ export function initMobileDock() {
                 <span class="zdc-dock-label">Roadmap</span>
             </a>
 
-            <!-- Signature Elevated Center Squircle ZDC Logo Action Button -->
+            <!-- Signature Elevated Center Squircle Official ZDC Logo Button -->
             <div class="zdc-dock-fab-slot">
                 <button
                     type="button"
@@ -235,7 +240,7 @@ export function initMobileDock() {
                         alt=""
                         aria-hidden="true"
                         class="zdc-dock-fab-logo"
-                    />
+                    >
                     <i class="fas fa-times zdc-dock-fab-close" aria-hidden="true"></i>
                 </button>
             </div>
@@ -294,9 +299,164 @@ export function initMobileDock() {
         });
     }
 
+    function resetSheetDragStyles(sheetEl) {
+        if (!sheetEl) return;
+        sheetEl.classList.remove('is-dragging');
+        sheetEl.style.transform = '';
+        if (backdrop) {
+            backdrop.classList.remove('is-dragging');
+            backdrop.style.opacity = '';
+        }
+    }
+
+    function bindSheetDragToClose(sheetEl, sheetKey) {
+        if (!sheetEl) return;
+        const dragZone = sheetEl.querySelector('[data-sheet-drag-handle]');
+        const scrollBody = sheetEl.querySelector('[data-sheet-scroll]');
+
+        let pointerActive = false;
+        let activePointerId = null;
+        let startY = 0;
+        let lastY = 0;
+        let lastTime = 0;
+        let velocityY = 0;
+        let currentDeltaY = 0;
+
+        function startDrag(clientY) {
+            startY = clientY;
+            lastY = clientY;
+            lastTime = performance.now();
+            velocityY = 0;
+            currentDeltaY = 0;
+            sheetEl.classList.add('is-dragging');
+            backdrop?.classList.add('is-dragging');
+        }
+
+        function moveDrag(clientY) {
+            const now = performance.now();
+            const dt = Math.max(now - lastTime, 1);
+            velocityY = (clientY - lastY) / dt;
+            lastY = clientY;
+            lastTime = now;
+            currentDeltaY = clientY - startY;
+
+            const { offsetY, backdropOpacity } = evaluateSheetDrag({
+                deltaY: currentDeltaY,
+                velocityY,
+                sheetHeight: sheetEl.offsetHeight
+            });
+
+            sheetEl.style.transform = `translate3d(0, ${offsetY}px, 0)`;
+            if (backdrop) {
+                backdrop.style.opacity = String(backdropOpacity);
+            }
+        }
+
+        function finishDrag(cancelled = false) {
+            const { shouldClose } = evaluateSheetDrag({
+                deltaY: currentDeltaY,
+                velocityY,
+                sheetHeight: sheetEl.offsetHeight
+            });
+
+            resetSheetDragStyles(sheetEl);
+            if (!cancelled && shouldClose && openSheet === sheetKey) {
+                applySheetState('none');
+            }
+        }
+
+        if (dragZone) {
+            dragZone.addEventListener('pointerdown', (e) => {
+                if (openSheet !== sheetKey) return;
+                if (e.button !== undefined && e.button !== 0) return;
+                if (e.target.closest('button, a, input')) return;
+
+                pointerActive = true;
+                activePointerId = e.pointerId;
+                try {
+                    dragZone.setPointerCapture(e.pointerId);
+                } catch {
+                    // Ignore capture errors on synthetic events
+                }
+                startDrag(e.clientY);
+            });
+
+            dragZone.addEventListener('pointermove', (e) => {
+                if (!pointerActive || e.pointerId !== activePointerId) return;
+                moveDrag(e.clientY);
+            });
+
+            const onPointerEnd = (cancelled) => (e) => {
+                if (!pointerActive || e.pointerId !== activePointerId) return;
+                pointerActive = false;
+                try {
+                    dragZone.releasePointerCapture(e.pointerId);
+                } catch {
+                    // Ignore release errors
+                }
+                activePointerId = null;
+                finishDrag(cancelled);
+            };
+
+            dragZone.addEventListener('pointerup', onPointerEnd(false));
+            dragZone.addEventListener('pointercancel', onPointerEnd(true));
+        }
+
+        // Also allow pulling down from the top of the scrollable menu body on touch devices
+        if (scrollBody) {
+            let touchTracking = false;
+            let touchDragging = false;
+            let touchStartY = 0;
+
+            scrollBody.addEventListener('touchstart', (e) => {
+                if (openSheet !== sheetKey || e.touches.length !== 1) return;
+                if (scrollBody.scrollTop <= 0) {
+                    touchTracking = true;
+                    touchDragging = false;
+                    touchStartY = e.touches[0].clientY;
+                }
+            }, { passive: true });
+
+            scrollBody.addEventListener('touchmove', (e) => {
+                if (!touchTracking || e.touches.length !== 1) return;
+                const y = e.touches[0].clientY;
+                const delta = y - touchStartY;
+
+                if (!touchDragging) {
+                    if (delta > 8 && scrollBody.scrollTop <= 0) {
+                        touchDragging = true;
+                        startDrag(touchStartY);
+                    } else if (delta < -6) {
+                        touchTracking = false;
+                        return;
+                    }
+                }
+
+                if (touchDragging) {
+                    e.preventDefault();
+                    moveDrag(y);
+                }
+            }, { passive: false });
+
+            const onTouchEnd = (cancelled) => () => {
+                if (touchDragging) {
+                    finishDrag(cancelled);
+                }
+                touchTracking = false;
+                touchDragging = false;
+            };
+
+            scrollBody.addEventListener('touchend', onTouchEnd(false));
+            scrollBody.addEventListener('touchcancel', onTouchEnd(true));
+        }
+    }
+
     function applySheetState(nextState) {
         openSheet = nextState;
         const anyOpen = openSheet !== 'none';
+
+        resetSheetDragStyles(quickSheet);
+        resetSheetDragStyles(menuSheet);
 
         backdrop?.classList.toggle('is-open', anyOpen);
         backdrop?.setAttribute('aria-hidden', String(!anyOpen));
@@ -314,6 +474,9 @@ export function initMobileDock() {
 
         syncActiveTab();
     }
+
+    bindSheetDragToClose(quickSheet, 'quick');
+    bindSheetDragToClose(menuSheet, 'menu');
 
     fabBtn?.addEventListener('click', () => {
         applySheetState(transitionDockSheet(openSheet, 'quick'));

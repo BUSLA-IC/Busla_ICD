@@ -15,70 +15,70 @@
   "about": {
     "headline": "Bridging Academic Foundations and Production Silicon",
     "lead": "ZDC is a dynamic and vibrant center dedicated to the fascinating field of digital IC design.",
-    "body": "Rooted in Zagazig, Sharkia, Egypt, Zagazig Digital Community (ZDC) is an independent, non-profit electronics organisation that collaborates openly with university faculty, industry companies, and international educators. Operating with a 60–70% technical focus, rotating leadership, and dual Research & Industry tracks, ZDC empowers students through an open Knowledge Hub, structured study Drive, open-source ZDC-org GitHub repositories, early-year orientation seminars, and hands-on ASIC & protocol design workshops.",
+    "body": "Based in Zagazig, Sharkia, Egypt, Zagazig Digital Community (ZDC) is an independent, non-profit electronics organisation collaborating openly with university faculty, industry engineers, and international professors. Run with a 60–70% technical focus and rotating leadership, we turn student curiosity into disciplined hardware engineering.",
     "pillars": [
       {
         "number": "01",
-        "title": "Research Track & Protocols",
-        "summary": "Collaborative deep-dive hardware projects—starting with distributed multi-block implementations like the Ethernet protocol prototype with guided mentorship."
+        "title": "Research Track",
+        "summary": "Distributed multi-block hardware projects—starting with an Ethernet protocol prototype under guided mentorship."
       },
       {
         "number": "02",
-        "title": "Industry Track & ASIC PnR",
-        "summary": "Production-grade RTL design, functional verification, FPGA prototyping, and expanding workshops in ASIC physical implementation and Place & Route (PnR)."
+        "title": "Industry Track & ASIC",
+        "summary": "Production RTL, functional verification, FPGA prototyping, and hands-on ASIC Place & Route (PnR) workshops."
       },
       {
         "number": "03",
         "title": "Knowledge Hub & ZDC-org",
-        "summary": "A unified learning hub site, structured technical Drive, and open-source GitHub organization (github.com/ZDC-org) raising well-rounded IC engineers."
+        "summary": "A structured learning hub, curated study Drive, and open-source GitHub repositories (github.com/ZDC-org)."
       },
       {
         "number": "04",
-        "title": "Orientation & Mindset",
-        "summary": "Mid-year Digital Electronics orientation seminars for prep, 1st-year, and 2nd-year students to build focus, track clarity, and long-term engineering discipline."
+        "title": "Early-Year Orientation",
+        "summary": "Mid-year Digital Electronics seminars helping prep, 1st-year, and 2nd-year students build clarity and focus."
       }
     ]
   },
   "vision": {
     "label": "Our Vision",
-    "headline": "An Independent Hub Connected to Academia and Silicon Industry",
-    "statement": "To establish Zagazig Digital Community as a resilient, independent center for Digital IC Design—collaborating openly with university professors, semiconductor companies, and global educators while raising focused, well-rounded engineers capable of building meaningful hardware systems.",
+    "headline": "A Resilient Digital IC Center Beyond Campus Boundaries",
+    "statement": "Build a lasting, independent semiconductor community in Zagazig that stays connected to universities, global educators, and industry engineers across every student generation.",
     "highlights": [
-      "Independent identity with open, resilient collaboration across universities and industry",
-      "Dual-track engineering culture uniting Research prototypes and Industry-grade ASIC flows",
-      "Rotating leadership model ensuring sustained momentum across every student generation"
+      "Open academic and industry partnerships without institutional bottlenecks",
+      "Sustained technical continuity through rotating team leadership",
+      "A pipeline of focused undergraduates ready for real silicon work"
     ]
   },
   "mission": {
     "label": "Our Mission",
-    "headline": "Build Focus. Engineer Real Systems. Share Openly.",
-    "statement": "We pair a 60–70% technical focus with agile 30–40% operational governance—giving students an accessible Knowledge Base, curated Drive, and ZDC-org GitHub ecosystem before guiding them into distributed multi-block projects and ASIC physical design workshops.",
+    "headline": "Think Like Engineers. Build Real Hardware.",
+    "statement": "Keep governance light (30–40%) so engineering stays front and center (60–70%), guiding students from core fundamentals to team-built hardware systems.",
     "commitments": [
-      "Run Research and Industry tracks with distributed block ownership and direct mentorship",
-      "Host mid-year Digital Electronics orientation seminars for prep, 1st, and 2nd-year students",
-      "Expand hands-on workshops into ASIC flow, Place & Route (PnR), and physical implementation"
+      "Split block ownership across peers with structured technical design reviews",
+      "Publish clear learning paths so newcomers ramp up before joining active projects",
+      "Expand hands-on lab depth from front-end RTL to physical silicon flows"
     ]
   },
   "values": [
     {
       "number": "01",
-      "title": "Technical First (60–70%)",
-      "description": "Engineering depth drives everything we do—keeping bureaucracy light so most team energy goes into RTL, protocol architecture, verification, and ASIC labs."
+      "title": "Technical First",
+      "description": "Most team energy goes into RTL, verification, and silicon tooling—never heavy bureaucracy."
     },
     {
       "number": "02",
-      "title": "Independent Yet Connected",
-      "description": "ZDC stays agile and independent while collaborating openly with university faculty, industry partners, and professors across Egypt and abroad."
+      "title": "Open Collaboration",
+      "description": "Independent by design, partnering freely with professors, companies, and engineers worldwide."
     },
     {
       "number": "03",
-      "title": "Rotating Leadership",
-      "description": "Rotating ownership keeps the community resilient against schedule shifts, encouraging members to step forward with new ideas and guide track progress."
+      "title": "Rotating Ownership",
+      "description": "Shared leadership keeps momentum steady even when exam seasons or schedules shift."
     },
     {
       "number": "04",
-      "title": "Focused Student Mindset",
-      "description": "Through early orientation talks and a structured Knowledge Base, we help students cut through distraction and commit deeply to digital hardware engineering."
+      "title": "Deep Focus",
+      "description": "We replace scattered studying with clear milestones and disciplined engineering habits."
     }
   ],
   "board": [
@@ -186,42 +186,42 @@
       "code": "C-01",
       "name": "Research Track — Protocol Systems",
       "lead": "Flagship: Ethernet Prototype",
-      "description": "Deep-dive hardware research where members study protocol specifications, split architectural blocks across the team, and implement verified prototypes with mentorship.",
+      "description": "Studies protocol specifications, assigns architectural sub-blocks across members, and delivers verified hardware prototypes.",
       "deliverables": "Ethernet prototype, research briefs, block RTL"
     },
     {
       "code": "C-02",
       "name": "Industry Track — RTL & Verification",
       "lead": "Production Engineering Standards",
-      "description": "Hands-on industry workflows spanning synthesizable SystemVerilog, functional verification, FPGA prototyping, and real-world engineering design reviews.",
+      "description": "Focuses on synthesizable SystemVerilog, testbench verification, FPGA bring-up, and peer code reviews.",
       "deliverables": "Industry projects, verification benches, reviews"
     },
     {
       "code": "C-03",
       "name": "ASIC & Physical Implementation",
       "lead": "PnR & Back-End Workshops",
-      "description": "Expanding ZDC's technical workshops into logic synthesis, static timing analysis, floorplanning, Place & Route (PnR), and physical implementation flows.",
+      "description": "Runs practical back-end labs covering logic synthesis, static timing analysis, floorplanning, and RTL-to-GDSII flows.",
       "deliverables": "ASIC PnR workshops, RTL-to-GDSII labs"
     },
     {
       "code": "C-04",
       "name": "Knowledge Base & ZDC-org Hub",
       "lead": "Hub Site · Drive · GitHub",
-      "description": "Maintains the ZDC Knowledge Hub website, structured study Drive, and open-source github.com/ZDC-org repositories to raise well-rounded incoming engineers.",
+      "description": "Maintains the web portal, organized technical reference Drive, and student open-source repositories.",
       "deliverables": "Knowledge Hub, curated Drive, ZDC-org repos"
     },
     {
       "code": "C-05",
-      "name": "Orientation & Student Mindset",
+      "name": "Orientation & Onboarding",
       "lead": "Prep, 1st & 2nd Year Outreach",
-      "description": "Organizes mid-year Digital Electronics orientation seminars so early-year students understand the IC design track, build focus, and know what to expect.",
+      "description": "Guides early-year students into the IC track through introductory talks and self-paced starter milestones.",
       "deliverables": "Mid-year seminars, onboarding roadmaps"
     },
     {
       "code": "C-06",
-      "name": "Institutional Relations & Governance",
-      "lead": "Rotating Leadership · Partnerships",
-      "description": "Coordinates unofficial university collaboration, faculty and industry relationships, rotating leadership cycles, and a balanced 60–70% technical cadence.",
+      "name": "Partnerships & Governance",
+      "lead": "Rotating Leadership · Outreach",
+      "description": "Coordinates unofficial university ties, guest speakers, session schedules, and rotating leadership handoffs.",
       "deliverables": "Faculty outreach, rotating leadership, events"
     }
   ],

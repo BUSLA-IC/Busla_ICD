@@ -54,7 +54,7 @@
     }
     </script>
 
-    <link rel="stylesheet" href="css/tailwind.min.css?v=2.6.0">
+    <link rel="stylesheet" href="css/tailwind.min.css?v=2.7.0">
     <script src="js/custom-dialogs.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -223,8 +223,8 @@
                     </a>
                 </div>
 
-                <!-- Hamburger menu button -->
-                <button id="mobile-menu-btn" class="lg:hidden text-gray-400 hover:text-white focus:outline-none w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-all shrink-0 active:scale-95" title="Menu">
+                <!-- Hamburger menu button (hidden on mobile because bottom dock handles Menu) -->
+                <button id="mobile-menu-btn" class="hidden text-gray-400 hover:text-white focus:outline-none w-8 h-8 sm:w-9 sm:h-9 items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-all shrink-0 active:scale-95" title="Menu">
                     <i class="fas fa-bars text-sm"></i>
                 </button>
             </div>
@@ -318,11 +318,11 @@
 
     <main id="app-modules">
         <!-- Module: Home / Hero -->
-        <div id="module-hero" class="app-module pt-4 sm:pt-10">
-            <header id="hero" class="min-h-screen flex items-center justify-center pt-16 sm:pt-24 pb-8 sm:pb-12 relative overflow-hidden">
-                <div class="container mx-auto px-2.5 sm:px-6 grid lg:grid-cols-2 gap-8 lg:gap-16 items-center relative z-10">
+        <div id="module-hero" class="app-module pt-0 lg:pt-4">
+            <header id="hero" class="flex items-start lg:items-center justify-center lg:min-h-[calc(100vh-3.5rem)] pt-[72px] sm:pt-20 lg:pt-24 pb-8 sm:pb-12 relative overflow-hidden">
+                <div class="container mx-auto px-3 sm:px-6 grid lg:grid-cols-2 gap-8 lg:gap-16 items-center relative z-10">
 
-                    <div class="space-y-5 sm:space-y-7 glass-panel p-5 sm:p-9 rounded-2xl bg-b-surface border border-b-border shadow-2xl text-center lg:text-left animate-float min-w-0 w-full">
+                    <div class="space-y-5 sm:space-y-7 glass-panel p-5 sm:p-9 rounded-2xl bg-b-surface/35 backdrop-blur-[2px] border border-b-border/80 shadow-2xl text-center lg:text-left lg:animate-float min-w-0 w-full">
                         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-b-surface-card border border-b-border text-b-primary text-xs sm:text-sm font-mono uppercase tracking-[0.18em]">
                             <i class="fas fa-microchip text-b-primary"></i>
                             <span>Zagazig Digital Community</span>
@@ -348,65 +348,6 @@
                             </a>
                         </div>
 
-                        <div class="pt-4 border-t border-b-border min-w-0 w-full">
-                            <div
-                                id="home-hero-tabs"
-                                role="tablist"
-                                aria-label="Explore ZDC community sections"
-                                data-scroll-on-click="true"
-                                class="zdc-tab-rail zdc-tab-rail--hero mx-auto lg:mx-0"
-                            >
-                                <span class="zdc-tab-indicator" data-tab-indicator aria-hidden="true"></span>
-                                <button
-                                    type="button"
-                                    role="tab"
-                                    id="hero-tab-about"
-                                    aria-controls="home-about"
-                                    aria-selected="true"
-                                    data-tab-target="home-about"
-                                    class="zdc-tab-btn is-active"
-                                >
-                                    <i class="fas fa-microchip" aria-hidden="true"></i>
-                                    <span>About ZDC</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    role="tab"
-                                    id="hero-tab-vision"
-                                    aria-controls="home-vision"
-                                    aria-selected="false"
-                                    data-tab-target="home-vision"
-                                    class="zdc-tab-btn"
-                                >
-                                    <i class="fas fa-compass" aria-hidden="true"></i>
-                                    <span>Vision &amp; Mission</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    role="tab"
-                                    id="hero-tab-board"
-                                    aria-controls="home-board"
-                                    aria-selected="false"
-                                    data-tab-target="home-board"
-                                    class="zdc-tab-btn"
-                                >
-                                    <i class="fas fa-users" aria-hidden="true"></i>
-                                    <span>Executive Board</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    role="tab"
-                                    id="hero-tab-committees"
-                                    aria-controls="home-committees"
-                                    aria-selected="false"
-                                    data-tab-target="home-committees"
-                                    class="zdc-tab-btn"
-                                >
-                                    <i class="fas fa-sitemap" aria-hidden="true"></i>
-                                    <span>Committees</span>
-                                </button>
-                            </div>
-                        </div>
                     </div>
 
                     <div class="hidden lg:flex justify-center relative">
@@ -425,7 +366,7 @@
                         id="home-community-tabs"
                         role="tablist"
                         aria-label="ZDC community overview tabs"
-                        class="zdc-tab-rail"
+                        class="zdc-tab-rail zdc-tab-rail--4"
                     >
                         <span class="zdc-tab-indicator" data-tab-indicator aria-hidden="true"></span>
                         <button
@@ -438,7 +379,7 @@
                             class="zdc-tab-btn is-active"
                         >
                             <i class="fas fa-microchip" aria-hidden="true"></i>
-                            <span>About ZDC</span>
+                            <span>About</span>
                         </button>
                         <button
                             type="button"
@@ -450,7 +391,7 @@
                             class="zdc-tab-btn"
                         >
                             <i class="fas fa-compass" aria-hidden="true"></i>
-                            <span>Vision &amp; Mission</span>
+                            <span>Vision</span>
                         </button>
                         <button
                             type="button"
@@ -462,7 +403,7 @@
                             class="zdc-tab-btn"
                         >
                             <i class="fas fa-users" aria-hidden="true"></i>
-                            <span>Executive Board</span>
+                            <span>Board</span>
                         </button>
                         <button
                             type="button"
@@ -474,7 +415,7 @@
                             class="zdc-tab-btn"
                         >
                             <i class="fas fa-sitemap" aria-hidden="true"></i>
-                            <span>Committees</span>
+                            <span>Teams</span>
                         </button>
                     </div>
 
@@ -489,9 +430,11 @@
                 <!-- 01. About ZDC -->
                 <section id="home-about" role="tabpanel" aria-labelledby="stage-tab-about" class="space-y-10">
                     <div class="max-w-3xl space-y-3">
-                        <p id="home-about-institution" class="text-xs font-mono text-b-muted tracking-wider">
-                            Non-profit organisation · Electronics · Zagazig, Sharkia, Egypt
-                        </p>
+                        <div id="home-about-institution" class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-b-muted">
+                            <span class="text-b-primary/90 whitespace-nowrap">Non-profit · Electronics</span>
+                            <span class="w-px h-3 bg-b-border shrink-0" aria-hidden="true"></span>
+                            <span class="whitespace-nowrap">Zagazig, Sharkia, Egypt</span>
+                        </div>
                         <h2 id="home-about-headline" class="text-3xl sm:text-4xl lg:text-5xl font-extrabold font-display tracking-tight leading-tight headline-gradient">
                             Bridging Academic Foundations and Production Silicon
                         </h2>
@@ -505,21 +448,21 @@
                                 referrerpolicy="no-referrer"
                                 class="w-full h-full object-cover"
                             >
-                            <div class="absolute inset-0 bg-gradient-to-t from-[#0D0D0D]/80 via-transparent to-transparent pointer-events-none"></div>
-                            <div class="absolute bottom-4 left-5 right-5 flex items-center justify-between text-xs font-mono text-b-text/90">
-                                <span>Zagazig, Sharkia, Egypt</span>
-                                <span class="text-b-muted">RTL · Verification · FPGA · ASIC</span>
+                            <div class="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#090909]/95 via-[#090909]/65 to-transparent pointer-events-none"></div>
+                            <div class="absolute inset-x-0 bottom-0 px-4 sm:px-5 py-3.5 sm:py-4 flex flex-col sm:flex-row sm:items-end justify-between gap-1 sm:gap-4">
+                                <span class="text-xs sm:text-[13px] font-semibold text-white tracking-tight whitespace-nowrap">Zagazig, Sharkia, Egypt</span>
+                                <span class="text-[11px] font-mono text-b-primary/85 tracking-wide whitespace-nowrap">RTL · Verification · FPGA · ASIC</span>
                             </div>
                         </div>
 
-                        <div class="lg:col-span-5 bg-b-surface border border-b-border rounded-2xl p-6 sm:p-8 flex flex-col justify-between gap-6">
+                        <div class="lg:col-span-5 bg-b-surface/35 backdrop-blur-[2px] border border-b-border/80 rounded-2xl p-6 sm:p-8 flex flex-col justify-between gap-6">
                             <div class="space-y-4">
                                 <span class="text-xs font-mono text-b-muted block">01 · About ZDC</span>
                                 <p id="home-about-lead" class="text-base sm:text-lg font-semibold text-white leading-snug">
                                     ZDC is a dynamic and vibrant center dedicated to the fascinating field of digital IC design.
                                 </p>
                                 <p id="home-about-body" class="text-sm text-b-muted leading-relaxed">
-                                    Based in El Zaqaziq, Sharkia, Egypt, Zagazig Digital Community (ZDC) is a non-profit electronics organisation transforming scattered semiconductor resources into a disciplined, project-driven curriculum spanning RTL design, functional verification, FPGA prototyping, and ASIC implementation.
+                                    Based in Zagazig, Sharkia, Egypt, Zagazig Digital Community (ZDC) is an independent, non-profit electronics organisation collaborating openly with university faculty, industry engineers, and international professors. Run with a 60–70% technical focus and rotating leadership, we turn student curiosity into disciplined hardware engineering.
                                 </p>
                             </div>
                             <div class="pt-4 border-t border-b-border flex flex-wrap items-center justify-between gap-3 text-xs text-b-muted">
@@ -564,7 +507,7 @@
 
                     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
                         <article id="home-vision-card" class="lg:col-span-6 bento-card-featured rounded-2xl p-7 sm:p-9 flex flex-col justify-between"></article>
-                        <article id="home-mission-card" class="lg:col-span-6 bg-b-surface border border-b-border rounded-2xl p-7 sm:p-9 flex flex-col justify-between"></article>
+                        <article id="home-mission-card" class="lg:col-span-6 bg-b-surface/35 backdrop-blur-[2px] border border-b-border/80 rounded-2xl p-7 sm:p-9 flex flex-col justify-between"></article>
                     </div>
 
                     <div id="home-values-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"></div>
@@ -614,7 +557,7 @@
                 </div>
 
                 <!-- 05. Join CTA -->
-                <section id="home-cta" aria-labelledby="home-cta-heading" class="bg-b-surface border border-b-border rounded-2xl p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
+                <section id="home-cta" aria-labelledby="home-cta-heading" class="bg-b-surface/35 backdrop-blur-[2px] border border-b-border/80 rounded-2xl p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
                     <div class="max-w-2xl space-y-3">
                         <span class="text-xs font-mono text-b-muted block">Get Involved</span>
                         <h2 id="home-cta-heading" class="text-2xl sm:text-3xl font-extrabold font-display text-white tracking-tight">

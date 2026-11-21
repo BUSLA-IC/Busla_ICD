@@ -209,25 +209,46 @@ img[src*="ui-avatars.com"]:not([src*="background=222222"]) {
   min-width: 0;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.375rem;
-  background-color: #141414;
+  padding: 0.3125rem;
+  background-color: rgba(20, 20, 20, 0.72);
+  backdrop-filter: blur(4px);
   border: 1px solid #2E2E2E;
   border-radius: 1rem;
   max-width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  -webkit-overflow-scrolling: touch;
-}
-.zdc-tab-rail::-webkit-scrollbar {
-  display: none;
+  overflow: hidden;
 }
 
-.zdc-tab-rail--hero {
-  background-color: #0F0F0F;
-  padding: 0.3125rem;
-  border-radius: 0.875rem;
+@media (max-width: 639px) {
+  .zdc-tab-rail--4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+    gap: 0.1875rem;
+    padding: 0.25rem;
+  }
+
+  .zdc-tab-rail--6 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    gap: 0.25rem;
+    padding: 0.3125rem;
+  }
+
+  .zdc-tab-rail--4 .zdc-tab-btn,
+  .zdc-tab-rail--6 .zdc-tab-btn {
+    width: 100%;
+    min-width: 0;
+    min-height: 38px;
+    padding: 0.45rem 0.35rem;
+    gap: 0.3125rem;
+    font-size: 0.72rem;
+  }
+
+  .zdc-tab-rail--4 .zdc-tab-btn i,
+  .zdc-tab-rail--6 .zdc-tab-btn i {
+    font-size: 0.68rem;
+  }
 }
 
 .zdc-tab-indicator {
@@ -240,16 +261,12 @@ img[src*="ui-avatars.com"]:not([src*="background=222222"]) {
   pointer-events: none;
   z-index: 0;
   opacity: 0;
-  will-change: transform, width;
+  will-change: transform, width, height;
   transition:
     transform 300ms cubic-bezier(0.16, 1, 0.3, 1),
     width 300ms cubic-bezier(0.16, 1, 0.3, 1),
     height 300ms cubic-bezier(0.16, 1, 0.3, 1),
     opacity 180ms ease;
-}
-
-.zdc-tab-rail--hero .zdc-tab-indicator {
-  border-radius: 0.625rem;
 }
 
 .zdc-tab-btn {
@@ -270,27 +287,17 @@ img[src*="ui-avatars.com"]:not([src*="background=222222"]) {
   color: #8E8E8E;
   background: transparent;
   border: none;
+  outline: none;
   cursor: pointer;
   user-select: none;
+  -webkit-tap-highlight-color: transparent;
   transition: color 200ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.zdc-tab-rail--hero .zdc-tab-btn {
-  min-height: 36px;
-  padding: 0.4375rem 0.75rem;
-  font-size: 0.75rem;
-  gap: 0.4375rem;
-  border-radius: 0.625rem;
 }
 
 .zdc-tab-btn i {
   font-size: 0.78rem;
   color: #7A7A7A;
   transition: color 200ms cubic-bezier(0.16, 1, 0.3, 1), transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.zdc-tab-rail--hero .zdc-tab-btn i {
-  font-size: 0.72rem;
 }
 
 .zdc-tab-btn:hover:not(.is-active) {
@@ -550,12 +557,12 @@ img[src*="ui-avatars.com"]:not([src*="background=222222"]) {
 }
 
 .zdc-dock-fab img.zdc-dock-fab-logo {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   object-fit: contain;
   pointer-events: none;
-  transform: scale(1.26);
-  filter: grayscale(100%) brightness(1.48) contrast(1.45) !important;
+  transform: scale(1.28);
+  filter: grayscale(100%) brightness(1.55) contrast(1.5) !important;
   mix-blend-mode: lighten;
   transition:
     opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
@@ -608,6 +615,10 @@ img[src*="ui-avatars.com"]:not([src*="background=222222"]) {
   pointer-events: auto;
 }
 
+.zdc-dock-backdrop.is-dragging {
+  transition: none !important;
+}
+
 .zdc-bottom-sheet {
   position: fixed;
   left: 0;
@@ -622,9 +633,10 @@ img[src*="ui-avatars.com"]:not([src*="background=222222"]) {
   padding-bottom: 1.5rem;
   opacity: 0;
   pointer-events: none;
-  transform: translate3d(0, 24px, 0);
+  transform: translate3d(0, 100%, 0);
+  will-change: transform, opacity;
   transition:
-    transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 280ms cubic-bezier(0.16, 1, 0.3, 1),
     opacity 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -634,12 +646,52 @@ img[src*="ui-avatars.com"]:not([src*="background=222222"]) {
   transform: translate3d(0, 0, 0);
 }
 
+.zdc-bottom-sheet.is-dragging {
+  transition: none !important;
+}
+
+.zdc-sheet-drag-zone {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.zdc-bottom-sheet.is-dragging .zdc-sheet-drag-zone {
+  cursor: grabbing;
+}
+
 .zdc-sheet-handle {
-  width: 38px;
+  width: 42px;
   height: 4px;
   border-radius: 9999px;
-  background-color: #3A3A3A;
+  background-color: #464646;
   margin: 10px auto 6px;
+  transition: background-color 180ms ease, width 180ms ease;
+}
+
+.zdc-bottom-sheet.is-dragging .zdc-sheet-handle {
+  width: 52px;
+  background-color: #EFECE6;
+}
+
+.zdc-sheet-scroll {
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #323232 transparent;
+}
+
+.zdc-sheet-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.zdc-sheet-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.zdc-sheet-scroll::-webkit-scrollbar-thumb {
+  background-color: #323232;
+  border-radius: 9999px;
 }
 
 .zdc-sheet-row {
@@ -669,6 +721,143 @@ img[src*="ui-avatars.com"]:not([src*="background=222222"]) {
   font-size: 0.8rem;
   flex-shrink: 0;
 }
+
+/* ==========================================================================
+   ZDC Animated Digital IC Circuit-Trace Backdrop (Subtle White Light Flow)
+   ========================================================================== */
+.zdc-circuit-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  user-select: none;
+}
+
+main,
+footer {
+  position: relative;
+  z-index: 1;
+}
+
+.zdc-circuit-grid-tint {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(239, 236, 230, 0.055) 1px, transparent 1px);
+  background-size: 28px 28px;
+  opacity: 0.85;
+}
+
+.zdc-circuit-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.zdc-circuit-svg--desktop {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .zdc-circuit-svg--mobile {
+    display: none;
+  }
+  .zdc-circuit-svg--desktop {
+    display: block;
+  }
+}
+
+.zdc-ic-block rect {
+  stroke: rgba(239, 236, 230, 0.11);
+  stroke-width: 1;
+  fill: rgba(239, 236, 230, 0.015);
+}
+
+.zdc-ic-block .zdc-ic-block-inner {
+  stroke: rgba(239, 236, 230, 0.07);
+  fill: none;
+}
+
+.zdc-circuit-trace {
+  stroke: rgba(239, 236, 230, 0.14);
+  stroke-width: 1.05;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.zdc-circuit-pulse-halo,
+.zdc-circuit-pulse-core {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  animation: zdcCircuitFlow var(--pulse-dur, 9s) linear var(--pulse-delay, 0s) infinite;
+}
+
+.zdc-circuit-pulse-halo {
+  stroke: rgba(255, 255, 255, 0.18);
+  stroke-width: 4.2;
+}
+
+.zdc-circuit-pulse-core {
+  stroke: rgba(255, 254, 250, 0.68);
+  stroke-width: 1.35;
+}
+
+.zdc-circuit-via-ring {
+  stroke: rgba(239, 236, 230, 0.24);
+  stroke-width: 1;
+  fill: #0D0D0D;
+}
+
+.zdc-circuit-via-core {
+  fill: rgba(239, 236, 230, 0.38);
+}
+
+.zdc-circuit-via.is-live .zdc-circuit-via-core {
+  animation: zdcViaPulse 4.6s ease-in-out infinite;
+}
+
+.zdc-circuit-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 74% 64% at 50% 48%,
+    rgba(13, 13, 13, 0.12) 0%,
+    rgba(13, 13, 13, 0.04) 68%,
+    rgba(13, 13, 13, 0.34) 100%
+  );
+}
+
+@keyframes zdcCircuitFlow {
+  from {
+    stroke-dashoffset: var(--pulse-from, 80);
+  }
+  to {
+    stroke-dashoffset: var(--pulse-to, -900);
+  }
+}
+
+@keyframes zdcViaPulse {
+  0%, 100% {
+    opacity: 0.32;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zdc-circuit-pulse-halo,
+  .zdc-circuit-pulse-core,
+  .zdc-circuit-via.is-live .zdc-circuit-via-core {
+    animation: none;
+    opacity: 0.18;
+  }
+}
+
 
 
 

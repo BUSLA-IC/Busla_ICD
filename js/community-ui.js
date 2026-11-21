@@ -102,7 +102,7 @@ export function renderBoardGrid(container, members, onOpenProfile) {
         const isPrimaryLead = member.department === 'executive' && idx === 0;
 
         return `
-            <article class="bg-b-surface border border-b-border hover:border-[#5A5A5A] rounded-2xl p-6 flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 text-left" data-board-card="${escapeHtml(member.id)}">
+            <article class="bg-b-surface/35 backdrop-blur-[2px] border border-b-border/80 hover:border-[#5A5A5A] rounded-2xl p-6 flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 text-left" data-board-card="${escapeHtml(member.id)}">
                 <div>
                     <div class="flex items-start justify-between gap-4 mb-5">
                         ${renderPersonAvatar(member, { size: 'md', inverted: isPrimaryLead })}
@@ -156,7 +156,7 @@ export function renderCommitteesGrid(container, committees) {
     if (!container || !Array.isArray(committees)) return;
 
     container.innerHTML = committees.map(committee => `
-        <article class="bg-b-surface border border-b-border hover:border-[#5A5A5A] rounded-2xl p-6 flex flex-col justify-between transition-colors duration-200 text-left">
+        <article class="bg-b-surface/35 backdrop-blur-[2px] border border-b-border/80 hover:border-[#5A5A5A] rounded-2xl p-6 flex flex-col justify-between transition-colors duration-200 text-left">
             <div>
                 <div class="flex items-center justify-between gap-3 mb-4 text-xs font-mono text-b-muted tabular-nums">
                     <span class="text-b-primary font-semibold">${escapeHtml(committee.code || '')}</span>
@@ -241,7 +241,7 @@ export function renderVisionMissionValues({ visionEl, missionEl, valuesEl }, dat
 
     if (valuesEl && Array.isArray(data?.values)) {
         valuesEl.innerHTML = data.values.map(val => `
-            <article class="bg-b-surface border border-b-border rounded-2xl p-5 sm:p-6 text-left flex flex-col justify-between">
+            <article class="bg-b-surface/35 backdrop-blur-[2px] border border-b-border/80 rounded-2xl p-5 sm:p-6 text-left flex flex-col justify-between">
                 <div>
                     <span class="text-xs font-mono text-b-muted tabular-nums block mb-3">${escapeHtml(val.number || '')}</span>
                     <h4 class="text-base font-bold font-display text-white tracking-tight mb-2">${escapeHtml(val.title || '')}</h4>

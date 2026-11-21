@@ -75,3 +75,25 @@ export function buildDockUrls(pathname = '/') {
         logo: `${prefix}assets/icons/zdc-icon-192.png`
     };
 }
+
+/**
+ * Compute drag-down offset, synced backdrop opacity, and whether release should dismiss a bottom sheet.
+ *
+ * @param {{ deltaY?: number, velocityY?: number, sheetHeight?: number }} params
+ * @returns {{ offsetY: number, backdropOpacity: number, shouldClose: boolean }}
+ */
+export function evaluateSheetDrag({ deltaY = 0, velocityY = 0, sheetHeight = 360 } = {}) {
+    const safeHeight = Math.max(Number(sheetHeight) || 360, 180);
+    const rawDelta = Number(deltaY) || 0;
+    const offsetY = rawDelta > 0 ? Math.round(rawDelta) : 0;
+    const velocity = Number(velocityY) || 0;
+
+    const distanceThreshold = Math.min(110, Math.max(72, Math.round(safeHeight * 0.28)));
+    const shouldClose = offsetY >= distanceThreshold || (velocity >= 0.45 && offsetY >= 24);
+    const backdropOpacity = Number(
+        Math.max(0.12, Math.min(1, 1 - offsetY / Math.max(safeHeight, 240))).toFixed(3)
+    );
+
+    return { offsetY, backdropOpacity, shouldClose };
+}
+
