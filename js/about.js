@@ -15,6 +15,7 @@ import {
     createProfileModal
 } from './community-ui.js';
 import { initSectionTabs } from './section-tabs.js';
+import { initMobileDock } from './mobile-dock.js';
 
 let aboutData = null;
 let allPeopleData = {};
@@ -317,6 +318,7 @@ async function initPage() {
 
 document.addEventListener('DOMContentLoaded', () => {
     initMobileMenu();
+    initMobileDock();
     initPage();
     const yearEl = document.getElementById('current-year');
     if (yearEl) yearEl.textContent = String(new Date().getFullYear());

@@ -374,7 +374,14 @@ img[src*="ui-avatars.com"]:not([src*="background=222222"]) {
 @media (prefers-reduced-motion: reduce) {
   .zdc-tab-indicator,
   .zdc-tab-btn,
-  .zdc-tab-btn i {
+  .zdc-tab-btn i,
+  .zdc-dock-topline,
+  .zdc-dock-icon-wrap,
+  .zdc-dock-label,
+  .zdc-dock-fab,
+  .zdc-dock-fab i,
+  .zdc-dock-backdrop,
+  .zdc-bottom-sheet {
     transition: none !important;
   }
   .zdc-panel-enter-forward,
@@ -383,6 +390,249 @@ img[src*="ui-avatars.com"]:not([src*="background=222222"]) {
   .zdc-module-enter {
     animation: none !important;
   }
+}
+
+/* ==========================================================================
+   ZDC Mobile Bottom Navigation Dock & Animated Slide-Up Sheets
+   ========================================================================== */
+@media (max-width: 1023px) {
+  body.has-zdc-mobile-dock {
+    padding-bottom: 84px;
+  }
+}
+
+.zdc-mobile-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  height: calc(62px + env(safe-area-inset-bottom, 0px));
+  padding: 0 0.5rem env(safe-area-inset-bottom, 0px);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  background: rgba(18, 18, 18, 0.96);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid #2A2A2A;
+  box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.55);
+}
+
+.zdc-dock-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  min-width: 44px;
+  padding: 4px 2px;
+  color: #8E8E8E;
+  background: transparent;
+  border: none;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.zdc-dock-topline {
+  position: absolute;
+  top: 2px;
+  width: 24px;
+  height: 2.5px;
+  border-radius: 9999px;
+  background-color: #EFECE6;
+  opacity: 0;
+  transform: scaleX(0.35);
+  transition:
+    opacity 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.zdc-dock-item.is-active .zdc-dock-topline {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.zdc-dock-icon-wrap {
+  width: 42px;
+  height: 30px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  color: #8E8E8E;
+  background-color: transparent;
+  transition:
+    background-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.zdc-dock-item.is-active .zdc-dock-icon-wrap {
+  background-color: rgba(239, 236, 230, 0.14);
+  color: #EFECE6;
+}
+
+.zdc-dock-item:active .zdc-dock-icon-wrap {
+  transform: scale(0.92);
+}
+
+.zdc-dock-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  color: #8E8E8E;
+  white-space: nowrap;
+  transition: color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.zdc-dock-item.is-active .zdc-dock-label {
+  color: #EFECE6;
+}
+
+.zdc-dock-item:focus-visible,
+.zdc-dock-fab:focus-visible {
+  outline: 2px solid #EFECE6;
+  outline-offset: 2px;
+  border-radius: 14px;
+}
+
+/* Elevated Center Squircle '+' Action Button */
+.zdc-dock-fab-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.zdc-dock-fab {
+  width: 54px;
+  height: 54px;
+  border-radius: 18px;
+  background-color: #EFECE6;
+  color: #0D0D0D;
+  border: 4px solid #0D0D0D;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  cursor: pointer;
+  transform: translate3d(0, -16px, 0);
+  box-shadow:
+    0 8px 24px rgba(239, 236, 230, 0.2),
+    0 2px 10px rgba(0, 0, 0, 0.72);
+  transition:
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms ease,
+    box-shadow 220ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.zdc-dock-fab:hover {
+  background-color: #FFFFFF;
+}
+
+.zdc-dock-fab:active {
+  transform: translate3d(0, -14px, 0) scale(0.95);
+}
+
+.zdc-dock-fab i {
+  color: #0D0D0D !important;
+  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.zdc-dock-fab.is-open {
+  background-color: #FFFFFF;
+  box-shadow:
+    0 10px 28px rgba(239, 236, 230, 0.3),
+    0 2px 10px rgba(0, 0, 0, 0.78);
+}
+
+.zdc-dock-fab.is-open i {
+  transform: rotate(45deg);
+}
+
+/* Slide-Up Bottom Sheets & Backdrop */
+.zdc-dock-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: rgba(5, 5, 5, 0.78);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.zdc-dock-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.zdc-bottom-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+  z-index: 58;
+  background-color: #161616;
+  border-top: 1px solid #2E2E2E;
+  border-top-left-radius: 1.5rem;
+  border-top-right-radius: 1.5rem;
+  box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.78);
+  padding-bottom: 1.5rem;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(0, 24px, 0);
+  transition:
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.zdc-bottom-sheet.is-open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0);
+}
+
+.zdc-sheet-handle {
+  width: 38px;
+  height: 4px;
+  border-radius: 9999px;
+  background-color: #3A3A3A;
+  margin: 10px auto 6px;
+}
+
+.zdc-sheet-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 46px;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.875rem;
+  transition: background-color 180ms ease;
+}
+
+.zdc-sheet-row:hover {
+  background-color: #222222;
+}
+
+.zdc-sheet-row-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 0.625rem;
+  background-color: #0D0D0D;
+  border: 1px solid #2E2E2E;
+  color: #EFECE6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  flex-shrink: 0;
 }
 
 

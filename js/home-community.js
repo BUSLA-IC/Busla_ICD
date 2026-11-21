@@ -11,6 +11,7 @@ import {
     createProfileModal
 } from './community-ui.js';
 import { initSectionTabs } from './section-tabs.js';
+import { initMobileDock } from './mobile-dock.js';
 
 let cachedAboutData = null;
 let peopleIndex = {};
@@ -90,6 +91,8 @@ function setupHomeTabs() {
 }
 
 export async function initHomeCommunitySections() {
+    initMobileDock();
+
     const boardGrid = document.getElementById('home-board-grid');
     if (!boardGrid) return;
 
