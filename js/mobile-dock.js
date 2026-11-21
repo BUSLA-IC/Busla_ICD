@@ -220,17 +220,23 @@ export function initMobileDock() {
                 <span class="zdc-dock-label">Roadmap</span>
             </a>
 
-            <!-- Signature Elevated Center Squircle '+' Action Button -->
+            <!-- Signature Elevated Center Squircle ZDC Logo Action Button -->
             <div class="zdc-dock-fab-slot">
                 <button
                     type="button"
                     id="zdc-dock-fab"
-                    aria-label="Open quick explore actions"
+                    aria-label="Open ZDC quick explore"
                     aria-expanded="false"
                     aria-controls="zdc-dock-sheet-quick"
                     class="zdc-dock-fab"
                 >
-                    <i class="fas fa-plus" aria-hidden="true"></i>
+                    <img
+                        src="${urls.logo}"
+                        alt=""
+                        aria-hidden="true"
+                        class="zdc-dock-fab-logo"
+                    />
+                    <i class="fas fa-times zdc-dock-fab-close" aria-hidden="true"></i>
                 </button>
             </div>
 

@@ -511,50 +511,85 @@ img[src*="ui-avatars.com"]:not([src*="background=222222"]) {
 }
 
 .zdc-dock-fab {
-  width: 54px;
-  height: 54px;
+  position: relative;
+  width: 56px;
+  height: 56px;
   border-radius: 18px;
-  background-color: #EFECE6;
-  color: #0D0D0D;
-  border: 4px solid #0D0D0D;
+  background-color: #090909;
+  color: #EFECE6;
+  border: 2px solid #EFECE6;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.15rem;
+  overflow: hidden;
+  font-size: 1.1rem;
   cursor: pointer;
   transform: translate3d(0, -16px, 0);
   box-shadow:
-    0 8px 24px rgba(239, 236, 230, 0.2),
-    0 2px 10px rgba(0, 0, 0, 0.72);
+    0 0 0 4px #0D0D0D,
+    0 8px 24px rgba(0, 0, 0, 0.82),
+    0 0 20px rgba(239, 236, 230, 0.16);
   transition:
     transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 180ms ease,
+    background-color 200ms ease,
+    border-color 200ms ease,
     box-shadow 220ms ease;
   -webkit-tap-highlight-color: transparent;
 }
 
 .zdc-dock-fab:hover {
-  background-color: #FFFFFF;
+  border-color: #FFFFFF;
+  box-shadow:
+    0 0 0 4px #0D0D0D,
+    0 10px 26px rgba(0, 0, 0, 0.86),
+    0 0 24px rgba(239, 236, 230, 0.26);
 }
 
 .zdc-dock-fab:active {
   transform: translate3d(0, -14px, 0) scale(0.95);
 }
 
-.zdc-dock-fab i {
+.zdc-dock-fab img.zdc-dock-fab-logo {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  pointer-events: none;
+  transform: scale(1.26);
+  filter: grayscale(100%) brightness(1.48) contrast(1.45) !important;
+  mix-blend-mode: lighten;
+  transition:
+    opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.zdc-dock-fab .zdc-dock-fab-close {
+  position: absolute;
   color: #0D0D0D !important;
-  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  opacity: 0;
+  pointer-events: none;
+  transform: rotate(-45deg) scale(0.65);
+  transition:
+    opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .zdc-dock-fab.is-open {
-  background-color: #FFFFFF;
+  background-color: #EFECE6;
+  border-color: #FFFFFF;
   box-shadow:
-    0 10px 28px rgba(239, 236, 230, 0.3),
+    0 0 0 4px #0D0D0D,
+    0 10px 28px rgba(239, 236, 230, 0.32),
     0 2px 10px rgba(0, 0, 0, 0.78);
 }
 
-.zdc-dock-fab.is-open i {
-  transform: rotate(45deg);
+.zdc-dock-fab.is-open img.zdc-dock-fab-logo {
+  opacity: 0;
+  transform: scale(0.7);
+}
+
+.zdc-dock-fab.is-open .zdc-dock-fab-close {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
 }
 
 /* Slide-Up Bottom Sheets & Backdrop */

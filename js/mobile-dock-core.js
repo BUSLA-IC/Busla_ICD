@@ -71,6 +71,7 @@ export function buildDockUrls(pathname = '/') {
         about: inPages ? `${prefix}pages/about.html` : 'pages/about.html',
         login: `${prefix}pages/auth.html?mode=login`,
         signup: `${prefix}pages/auth.html?mode=signup`,
-        apply: `${prefix}admin/html/apply.html`
+        apply: `${prefix}admin/html/apply.html`,
+        logo: `${prefix}assets/icons/zdc-icon-192.png`
     };
 }

@@ -32,10 +32,12 @@ test('buildDockUrls resolves correct relative links from root and /pages/ subdir
     assert.equal(rootUrls.roadmap, '#roadmap');
     assert.equal(rootUrls.about, 'pages/about.html');
     assert.equal(rootUrls.signup, 'pages/auth.html?mode=signup');
+    assert.equal(rootUrls.logo, 'assets/icons/zdc-icon-192.png');
 
     const aboutUrls = buildDockUrls('/pages/about.html');
     assert.equal(aboutUrls.home, '../index.html');
     assert.equal(aboutUrls.roadmap, '../index.html#roadmap');
     assert.equal(aboutUrls.about, '../pages/about.html');
     assert.equal(aboutUrls.signup, '../pages/auth.html?mode=signup');
+    assert.equal(aboutUrls.logo, '../assets/icons/zdc-icon-192.png');
 });
