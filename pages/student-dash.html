@@ -35,9 +35,9 @@
 
 <body class="bg-b-bg text-white min-h-screen flex overflow-hidden">
     
-    <div id="mobile-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/80 z-40 hidden md:hidden backdrop-blur-sm transition-opacity"></div>
+    <div id="mobile-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/80 z-[65] hidden md:hidden backdrop-blur-sm transition-opacity"></div>
 
-    <aside id="sidebar" class="w-80 bg-b-surface border-r border-white/10 fixed md:static inset-y-0 left-0 z-50 transform -translate-x-full md:translate-x-0 transition-transform duration-300 flex flex-col h-screen shadow-2xl md:shadow-none shrink-0 overflow-hidden">
+    <aside id="sidebar" class="w-80 md:w-72 xl:w-80 bg-b-surface border-r border-white/10 fixed md:static inset-y-0 left-0 z-[70] md:z-auto transform -translate-x-full md:translate-x-0 transition-transform duration-300 flex flex-col h-screen shadow-2xl md:shadow-none shrink-0 overflow-hidden">
         
         <!-- Sidebar Header -->
         <div class="relative p-3.5 sm:p-4 md:p-6 border-b border-white/10 bg-gradient-to-b from-white/5 to-transparent shrink-0 flex items-center justify-between gap-3 md:flex-col md:items-center md:text-center">
@@ -149,24 +149,25 @@
     <main class="flex-1 h-screen overflow-y-auto p-1.5 sm:p-4 md:p-6 lg:p-8 relative custom-scroll min-w-0">
         
         <!-- Header -->
-        <header id="main-header" class="sticky top-0 z-30 bg-[#161616]/95 backdrop-blur-xl border border-b-border rounded-xl sm:rounded-2xl p-1.5 sm:p-2.5 md:p-3.5 mb-2 sm:mb-4 md:mb-6 shadow-xl flex items-center justify-between gap-1.5 sm:gap-2 md:gap-6 shrink-0 transition-all duration-300">
+        <div class="zdc-header-shell sticky top-0 z-30 mb-2 sm:mb-4 md:mb-6">
+        <header id="main-header" class="zdc-dash-header bg-[#161616]/95 backdrop-blur-xl border border-b-border rounded-xl sm:rounded-2xl p-1.5 sm:p-2.5 md:p-3.5 shadow-xl flex items-center justify-between gap-1.5 sm:gap-2 md:gap-6 shrink-0 transition-all duration-300">
             
             <!-- Left Section (LTR): Navigation & User Profile -->
-            <div id="user-welcome-banner" class="flex items-center gap-2 sm:gap-3 md:gap-3.5 min-w-0 flex-1 md:flex-initial">
-                <button id="sidebar-toggle-btn" onclick="toggleSidebar()" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/10 hover:border-teal-500/40 flex items-center justify-center shrink-0 transition-all cursor-pointer group active:scale-95" title="Toggle Sidebar (Ctrl + B)" aria-label="Toggle sidebar">
+            <div id="user-welcome-banner" class="flex items-center gap-2 sm:gap-3 md:gap-3.5 min-w-0 flex-1">
+                <button id="sidebar-toggle-btn" onclick="toggleSidebar()" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/10 hover:border-teal-500/40 hidden md:flex items-center justify-center shrink-0 transition-all cursor-pointer group active:scale-95" title="Toggle Sidebar (Ctrl + B)" aria-label="Toggle sidebar">
                     <i class="fas fa-bars text-sm text-gray-300 group-hover:text-teal-400 transition-colors"></i>
                 </button>
 
                 <!-- User Welcome Card -->
-                <div class="flex items-center gap-2 sm:gap-2.5 md:gap-3 min-w-0 md:bg-white/[0.03] md:hover:bg-white/[0.06] md:p-1.5 md:pl-2 md:pr-3 md:rounded-2xl md:border md:border-white/10 transition-all">
+                <div class="zdc-welcome-card flex items-center gap-2 sm:gap-2.5 md:gap-3 min-w-0 flex-1 md:flex-initial md:bg-white/[0.03] md:hover:bg-white/[0.06] md:p-1.5 md:pl-2 md:pr-3 md:rounded-2xl md:border md:border-white/10 transition-all">
                     <!-- User Avatar -->
                     <img id="header-user-avatar" src="../assets/icons/zdc-icon-192.png" class="w-8 h-8 sm:w-9 sm:h-9 md:w-11 md:h-11 rounded-full border-2 border-teal-400/50 p-0.5 bg-b-surface object-cover shrink-0 shadow-sm">
                     
                     <!-- Text Info Stack -->
-                    <div class="min-w-0 flex flex-col justify-center">
-                        <span class="text-[9px] sm:text-[10px] md:text-xs text-gray-400 leading-none md:mb-0.5">Welcome back,</span>
-                        <h2 id="header-user-name" class="text-xs sm:text-sm md:text-base font-bold text-white leading-tight truncate max-w-[110px] sm:max-w-[150px] md:max-w-[180px]"></h2>
-                        <span id="header-user-badge" class="hidden md:inline-block text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-b-surface text-b-primary border border-b-border uppercase mt-1 w-fit"></span>
+                    <div class="min-w-0 flex-1 flex flex-col justify-center overflow-hidden">
+                        <span class="text-[9px] sm:text-[10px] md:text-xs text-gray-400 leading-none md:mb-0.5 whitespace-nowrap truncate">Welcome back,</span>
+                        <h2 id="header-user-name" class="text-xs sm:text-sm md:text-base font-bold text-white leading-tight truncate max-w-full md:max-w-[200px]"></h2>
+                        <span id="header-user-badge" class="hidden md:inline-block text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-b-surface text-b-primary border border-b-border uppercase mt-1 w-fit max-w-full truncate"></span>
                     </div>
 
                     <!-- Rank Medal Image -->
@@ -177,11 +178,11 @@
             </div>
 
             <!-- Right Section (LTR): Controls, Stats, Notifications, Search -->
-            <div class="flex items-center gap-1.5 sm:gap-2 md:gap-3 shrink-0">
+            <div class="zdc-dash-actions flex items-center gap-1.5 sm:gap-2 md:gap-3 shrink-0">
                 
                 <!-- Stats Pill -->
-                <div class="flex items-center bg-black/40 border border-white/10 rounded-xl px-2 py-1 sm:px-2.5 sm:py-1.5 gap-1.5 sm:gap-2 md:bg-transparent md:border-0 md:p-0 md:gap-3">
-                    <div class="flex items-center gap-1 sm:gap-1.5 md:gap-2.5 md:bg-black/30 md:px-3 md:py-2 md:rounded-xl md:border md:border-white/5" title="Team Points">
+                <div class="flex items-center bg-black/40 border border-white/10 rounded-xl px-2 py-1 sm:px-2.5 sm:py-1.5 gap-1.5 sm:gap-2 md:bg-transparent md:border-0 md:p-0 md:gap-3 shrink-0">
+                    <div class="zdc-xp-pill flex items-center gap-1 sm:gap-1.5 md:gap-2.5 md:bg-black/30 md:px-3 md:py-2 md:rounded-xl md:border md:border-white/5 whitespace-nowrap shrink-0" title="Team Points">
                         <div class="w-4 h-4 sm:w-5 sm:h-5 md:w-7 md:h-7 rounded-full bg-yellow-500/15 flex items-center justify-center text-yellow-500 shrink-0">
                             <i class="fas fa-trophy text-[8px] sm:text-[10px] md:text-xs"></i>
                         </div>
@@ -191,9 +192,9 @@
                         </div>
                     </div>
 
-                    <span class="w-px h-3 bg-white/15 md:hidden"></span>
+                    <span class="w-px h-3 bg-white/15 md:hidden shrink-0"></span>
 
-                    <div class="flex items-center gap-1 sm:gap-1.5 md:gap-2.5 md:bg-b-primary/10 md:px-3 md:py-2 md:rounded-xl md:border md:border-b-primary/20" title="My Points">
+                    <div class="zdc-xp-pill flex items-center gap-1 sm:gap-1.5 md:gap-2.5 md:bg-b-primary/10 md:px-3 md:py-2 md:rounded-xl md:border md:border-b-primary/20 whitespace-nowrap shrink-0" title="My Points">
                         <div class="w-4 h-4 sm:w-5 sm:h-5 md:w-7 md:h-7 rounded-full bg-b-primary/20 flex items-center justify-center text-b-primary shrink-0">
                             <i class="fas fa-star text-[8px] sm:text-[10px] md:text-xs"></i>
                         </div>
@@ -204,58 +205,61 @@
                     </div>
                 </div>
 
-                <!-- Notifications Button -->
-                <button onclick="switchTab('announcements')" class="relative w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10 hover:border-teal-500/30 transition-all cursor-pointer shrink-0" title="Notifications" aria-label="Notifications">
-                    <i class="fas fa-bell text-xs sm:text-sm md:text-base"></i>
-                    <span id="global-notif-badge" class="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] text-white font-bold hidden animate-bounce shadow-[0_0_10px_rgba(239,68,68,0.8)]">0</span>
-                </button>
-
-                <!-- Omni-Search Trigger Button -->
-                <button onclick="window.openOmniSearch && window.openOmniSearch()" class="w-8 h-8 sm:w-9 sm:h-9 md:w-auto md:px-3 md:py-2 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white border border-white/10 hover:border-teal-500/40 flex items-center justify-center md:gap-2 transition-all text-xs cursor-pointer group shrink-0" title="Global Search (Ctrl + K)" aria-label="Global search">
-                    <i class="fas fa-search text-teal-400 text-xs sm:text-sm group-hover:scale-110 transition-transform"></i>
-                    <span class="hidden lg:inline font-medium">Search...</span>
-                    <kbd class="hidden xl:inline-block text-[9px] bg-black/40 px-1 py-0.5 rounded font-mono text-gray-500 border border-white/10">Ctrl K</kbd>
-                </button>
-
-                <!-- Main Site Dropdown -->
-                <div class="relative hidden md:block" id="main-site-nav-dropdown">
-                    <button id="main-site-dropdown-btn" onclick="toggleMainSiteDropdown(event)" class="flex items-center gap-2 px-3 md:px-4 py-2 rounded-xl bg-teal-500/10 hover:bg-teal-500/20 text-teal-400 hover:text-teal-300 border border-teal-500/20 hover:border-teal-500/40 text-xs md:text-sm font-bold transition-all shadow-sm shrink-0">
-                        <i class="fas fa-compass text-teal-400 text-sm"></i>
-                        <span>ZDC Portal</span>
-                        <i class="fas fa-chevron-down text-[10px] transition-transform duration-200" id="main-site-chevron"></i>
+                <div class="flex items-center gap-1.5 sm:gap-2 md:gap-3 shrink-0">
+                    <!-- Notifications Button -->
+                    <button onclick="switchTab('announcements')" class="relative w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white border border-white/10 hover:border-teal-500/30 transition-all cursor-pointer shrink-0" title="Notifications" aria-label="Notifications">
+                        <i class="fas fa-bell text-xs sm:text-sm md:text-base"></i>
+                        <span id="global-notif-badge" class="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] text-white font-bold hidden animate-bounce shadow-[0_0_10px_rgba(239,68,68,0.8)]">0</span>
                     </button>
-                    <div id="main-site-dropdown-menu" class="hidden absolute top-full mt-2 right-0 w-48 sm:w-52 bg-[#161616]/95 backdrop-blur-xl border border-b-border rounded-2xl shadow-2xl p-2 z-50 flex flex-col gap-1 text-left text-xs">
-                        <div class="px-3 py-1 text-[10px] text-gray-500 font-bold uppercase tracking-wider border-b border-white/5">Platform Sections</div>
-                        <a href="../index.html#hero" class="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-white/5 text-gray-300 hover:text-teal-300 transition-colors group">
-                            <span class="flex items-center gap-2"><i class="fas fa-home text-teal-400 w-4 text-center"></i><span>Home</span></span>
-                            <i class="fas fa-arrow-right text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"></i>
-                        </a>
-                        <a href="../index.html#roadmap" class="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-white/5 text-gray-300 hover:text-teal-300 transition-colors group">
-                            <span class="flex items-center gap-2"><i class="fas fa-map-signs text-teal-400 w-4 text-center"></i><span>Learning Roadmap</span></span>
-                            <i class="fas fa-arrow-right text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"></i>
-                        </a>
-                        <a href="../index.html#courses" class="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-white/5 text-gray-300 hover:text-teal-300 transition-colors group">
-                            <span class="flex items-center gap-2"><i class="fas fa-graduation-cap text-teal-400 w-4 text-center"></i><span>Courses</span></span>
-                            <i class="fas fa-arrow-right text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"></i>
-                        </a>
-                        <a href="../index.html#references" class="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-white/5 text-gray-300 hover:text-teal-300 transition-colors group">
-                            <span class="flex items-center gap-2"><i class="fas fa-book-reader text-teal-400 w-4 text-center"></i><span>Scientific Library</span></span>
-                            <i class="fas fa-arrow-right text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"></i>
-                        </a>
-                        <a href="../index.html#tools" class="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-white/5 text-gray-300 hover:text-teal-300 transition-colors group">
-                            <span class="flex items-center gap-2"><i class="fas fa-tools text-teal-400 w-4 text-center"></i><span>Software Tools</span></span>
-                            <i class="fas fa-arrow-right text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"></i>
-                        </a>
-                        <a href="../index.html#experts" class="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-white/5 text-gray-300 hover:text-teal-300 transition-colors group">
-                            <span class="flex items-center gap-2"><i class="fas fa-user-astronaut text-teal-400 w-4 text-center"></i><span>Experts</span></span>
-                            <i class="fas fa-arrow-right text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"></i>
-                        </a>
+
+                    <!-- Omni-Search Trigger Button -->
+                    <button onclick="window.openOmniSearch && window.openOmniSearch()" class="w-8 h-8 sm:w-9 sm:h-9 md:w-auto md:min-w-[2.5rem] md:h-10 md:px-3 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white border border-white/10 hover:border-teal-500/40 flex items-center justify-center md:gap-2 transition-all text-xs cursor-pointer group shrink-0" title="Global Search (Ctrl + K)" aria-label="Global search">
+                        <i class="fas fa-search text-teal-400 text-xs sm:text-sm group-hover:scale-110 transition-transform"></i>
+                        <span class="zdc-search-label font-medium whitespace-nowrap">Search...</span>
+                        <kbd class="zdc-search-kbd text-[9px] bg-black/40 px-1 py-0.5 rounded font-mono text-gray-500 border border-white/10 whitespace-nowrap">Ctrl K</kbd>
+                    </button>
+
+                    <!-- Main Site Dropdown -->
+                    <div class="relative hidden md:block shrink-0" id="main-site-nav-dropdown">
+                        <button id="main-site-dropdown-btn" onclick="toggleMainSiteDropdown(event)" class="zdc-portal-btn flex items-center gap-2 px-3 md:px-4 py-2 rounded-xl bg-teal-500/10 hover:bg-teal-500/20 text-teal-400 hover:text-teal-300 border border-teal-500/20 hover:border-teal-500/40 text-xs md:text-sm font-bold transition-all shadow-sm shrink-0 whitespace-nowrap">
+                            <i class="fas fa-compass text-teal-400 text-sm"></i>
+                            <span>ZDC Portal</span>
+                            <i class="fas fa-chevron-down text-[10px] transition-transform duration-200" id="main-site-chevron"></i>
+                        </button>
+                        <div id="main-site-dropdown-menu" class="hidden absolute top-full mt-2 right-0 w-48 sm:w-52 bg-[#161616]/95 backdrop-blur-xl border border-b-border rounded-2xl shadow-2xl p-2 z-50 flex flex-col gap-1 text-left text-xs">
+                            <div class="px-3 py-1 text-[10px] text-gray-500 font-bold uppercase tracking-wider border-b border-white/5">Platform Sections</div>
+                            <a href="../index.html#hero" class="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-white/5 text-gray-300 hover:text-teal-300 transition-colors group">
+                                <span class="flex items-center gap-2"><i class="fas fa-home text-teal-400 w-4 text-center"></i><span>Home</span></span>
+                                <i class="fas fa-arrow-right text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                            </a>
+                            <a href="../index.html#roadmap" class="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-white/5 text-gray-300 hover:text-teal-300 transition-colors group">
+                                <span class="flex items-center gap-2"><i class="fas fa-map-signs text-teal-400 w-4 text-center"></i><span>Learning Roadmap</span></span>
+                                <i class="fas fa-arrow-right text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                            </a>
+                            <a href="../index.html#courses" class="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-white/5 text-gray-300 hover:text-teal-300 transition-colors group">
+                                <span class="flex items-center gap-2"><i class="fas fa-graduation-cap text-teal-400 w-4 text-center"></i><span>Courses</span></span>
+                                <i class="fas fa-arrow-right text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                            </a>
+                            <a href="../index.html#references" class="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-white/5 text-gray-300 hover:text-teal-300 transition-colors group">
+                                <span class="flex items-center gap-2"><i class="fas fa-book-reader text-teal-400 w-4 text-center"></i><span>Scientific Library</span></span>
+                                <i class="fas fa-arrow-right text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                            </a>
+                            <a href="../index.html#tools" class="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-white/5 text-gray-300 hover:text-teal-300 transition-colors group">
+                                <span class="flex items-center gap-2"><i class="fas fa-tools text-teal-400 w-4 text-center"></i><span>Software Tools</span></span>
+                                <i class="fas fa-arrow-right text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                            </a>
+                            <a href="../index.html#experts" class="flex items-center justify-between px-3 py-2 rounded-xl hover:bg-white/5 text-gray-300 hover:text-teal-300 transition-colors group">
+                                <span class="flex items-center gap-2"><i class="fas fa-user-astronaut text-teal-400 w-4 text-center"></i><span>Experts</span></span>
+                                <i class="fas fa-arrow-right text-[10px] opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                            </a>
+                        </div>
                     </div>
                 </div>
 
                 <span id="header-user-badge-mobile" class="hidden"></span>
             </div>
         </header>
+        </div>
 
         <section id="overview" class="tab-content active space-y-4 sm:space-y-6">
             <div id="week-header-info"></div>
@@ -693,89 +697,93 @@
         </section>
 
         <section id="leaderboard" class="tab-content hidden animate-fade-in relative min-h-screen pb-24">
-            <div class="relative w-full rounded-3xl overflow-hidden mb-8 shadow-2xl bg-gradient-to-br from-[#222222] via-[#161616] to-[#0D0D0D] border border-b-border flex flex-col md:flex-row group">
+            <div class="relative w-full rounded-2xl sm:rounded-3xl overflow-hidden mb-4 sm:mb-8 shadow-2xl bg-gradient-to-br from-[#222222] via-[#161616] to-[#0D0D0D] border border-b-border grid grid-cols-2 divide-x divide-white/10 group">
                 <div class="absolute -top-20 -right-20 w-80 h-80 bg-b-primary/10 rounded-full blur-3xl pointer-events-none"></div>
                 <div class="absolute -bottom-20 -left-20 w-80 h-80 bg-white/5 rounded-full blur-3xl pointer-events-none"></div>
                 <div class="absolute inset-0 bg-[radial-gradient(#EFECE6_1px,transparent_1px)] [background-size:24px_24px] opacity-10 pointer-events-none"></div>
 
                 <!-- Global User Rank -->
-                <div class="flex-1 p-8 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-white/10 relative z-10 transition-all">
-                    <div class="flex items-center gap-2 mb-2">
-                        <span class="text-xs font-black text-amber-400/90 tracking-widest uppercase">Your Global Rank</span>
+                <div class="px-2.5 py-4 sm:p-6 md:p-8 flex flex-col items-center justify-center relative z-10 min-w-0 text-center transition-all">
+                    <div class="flex items-center gap-1.5 mb-1.5 sm:mb-2">
+                        <span class="text-[10px] sm:text-xs font-black text-amber-400/90 tracking-wider sm:tracking-widest uppercase">Your Global Rank</span>
                     </div>
                     
-                    <div class="flex items-baseline gap-2 mb-4">
-                        <h2 id="hero-student-rank" class="text-6xl md:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-b from-amber-200 via-yellow-400 to-amber-600 drop-shadow-[0_4px_25px_rgba(245,158,11,0.4)] font-mono">--</h2>
+                    <div class="flex items-baseline gap-2 mb-2.5 sm:mb-4">
+                        <h2 id="hero-student-rank" class="text-4xl sm:text-5xl md:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-b from-amber-200 via-yellow-400 to-amber-600 drop-shadow-[0_4px_25px_rgba(245,158,11,0.4)] font-mono leading-none">--</h2>
                     </div>
 
-                    <div class="flex items-center gap-2.5 bg-black/60 px-5 py-2 rounded-2xl border border-amber-500/30 backdrop-blur-md shadow-[0_0_20px_rgba(245,158,11,0.15)]">
-                        <i class="fas fa-medal text-amber-400 text-sm"></i>
-                        <span id="hero-student-badge" class="text-sm font-bold uppercase tracking-wide">--</span>
-                        <span class="w-1.5 h-1.5 rounded-full bg-white/20 mx-1"></span>
-                        <span id="hero-student-points" class="text-amber-400 text-sm font-mono font-black drop-shadow">0 XP</span>
+                    <div class="w-full max-w-[168px] sm:w-auto sm:max-w-none flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2.5 bg-black/60 px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl border border-amber-500/30 backdrop-blur-md shadow-[0_0_20px_rgba(245,158,11,0.15)] min-w-0">
+                        <div class="flex items-center justify-center gap-1.5 min-w-0 max-w-full">
+                            <i class="fas fa-medal text-amber-400 text-[11px] sm:text-sm shrink-0"></i>
+                            <span id="hero-student-badge" class="text-[11px] sm:text-sm font-bold uppercase tracking-wide truncate">--</span>
+                        </div>
+                        <span class="hidden sm:inline-block w-1.5 h-1.5 rounded-full bg-white/20 mx-0.5 shrink-0"></span>
+                        <span id="hero-student-points" class="text-amber-400 text-xs sm:text-sm font-mono font-black drop-shadow whitespace-nowrap shrink-0">0 XP</span>
                     </div>
                 </div>
 
                 <!-- Team Rank -->
-                <div class="flex-1 p-8 flex flex-col items-center justify-center relative z-10 bg-white/[0.01] transition-all">
-                    <div class="flex items-center gap-2 mb-2">
-                        <span class="text-xs font-black text-teal-400/90 tracking-widest uppercase">Your Team Rank</span>
+                <div class="px-2.5 py-4 sm:p-6 md:p-8 flex flex-col items-center justify-center relative z-10 bg-white/[0.01] min-w-0 text-center transition-all">
+                    <div class="flex items-center gap-1.5 mb-1.5 sm:mb-2">
+                        <span class="text-[10px] sm:text-xs font-black text-teal-400/90 tracking-wider sm:tracking-widest uppercase">Your Team Rank</span>
                     </div>
                     
-                    <div class="flex items-baseline gap-2 mb-4">
-                        <h2 id="hero-team-rank" class="text-6xl md:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-b from-teal-200 via-teal-400 to-emerald-600 drop-shadow-[0_4px_25px_rgba(20,184,166,0.35)] font-mono">--</h2>
+                    <div class="flex items-baseline gap-2 mb-2.5 sm:mb-4">
+                        <h2 id="hero-team-rank" class="text-4xl sm:text-5xl md:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-b from-teal-200 via-teal-400 to-emerald-600 drop-shadow-[0_4px_25px_rgba(20,184,166,0.35)] font-mono leading-none">--</h2>
                     </div>
 
-                    <div class="flex items-center gap-2.5 bg-black/60 px-5 py-2 rounded-2xl border border-teal-500/30 backdrop-blur-md shadow-[0_0_20px_rgba(20,184,166,0.15)]">
-                        <i class="fas fa-shield-alt text-teal-400 text-sm"></i>
-                        <span id="hero-team-badge" class="text-sm font-bold uppercase tracking-wide text-teal-300">--</span>
-                        <span class="w-1.5 h-1.5 rounded-full bg-teal-500/30 mx-1"></span>
-                        <span id="hero-team-points" class="text-yellow-400 text-sm font-mono font-black drop-shadow">0 XP</span>
+                    <div class="w-full max-w-[168px] sm:w-auto sm:max-w-none flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2.5 bg-black/60 px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl border border-teal-500/30 backdrop-blur-md shadow-[0_0_20px_rgba(20,184,166,0.15)] min-w-0">
+                        <div class="flex items-center justify-center gap-1.5 min-w-0 max-w-full">
+                            <i class="fas fa-shield-alt text-teal-400 text-[11px] sm:text-sm shrink-0"></i>
+                            <span id="hero-team-badge" class="text-[11px] sm:text-sm font-bold uppercase tracking-wide text-teal-300 truncate">--</span>
+                        </div>
+                        <span class="hidden sm:inline-block w-1.5 h-1.5 rounded-full bg-teal-500/30 mx-0.5 shrink-0"></span>
+                        <span id="hero-team-points" class="text-yellow-400 text-xs sm:text-sm font-mono font-black drop-shadow whitespace-nowrap shrink-0">0 XP</span>
                     </div>
                 </div>
             </div>
 
             <!-- Filter Controls Bar -->
-            <div class="flex flex-col sm:flex-row justify-between items-center gap-4 mb-10 bg-[#161616]/90 backdrop-blur-xl p-3 rounded-2xl border border-b-border shadow-2xl">
-                <div class="flex w-full sm:w-auto bg-black/60 p-1.5 rounded-xl border border-white/10 shadow-inner">
-                    <button onclick="window.switchLeaderboardType('students')" id="tab-students" class="flex-1 sm:flex-none px-7 py-2.5 rounded-lg text-sm font-bold transition-all bg-b-primary text-[#0D0D0D] shadow-lg flex items-center justify-center gap-2">
+            <div class="flex flex-col sm:flex-row justify-between items-center gap-2.5 sm:gap-4 mb-5 sm:mb-10 bg-[#161616]/90 backdrop-blur-xl p-2 sm:p-3 rounded-2xl border border-b-border shadow-2xl">
+                <div class="flex w-full sm:w-auto bg-black/60 p-1 sm:p-1.5 rounded-xl border border-white/10 shadow-inner">
+                    <button onclick="window.switchLeaderboardType('students')" id="tab-students" class="flex-1 sm:flex-none px-4 sm:px-7 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-b-primary text-[#0D0D0D] shadow-lg flex items-center justify-center gap-2">
                         <i class="fas fa-user-graduate"></i>
                         <span>Students</span>
                     </button>
-                    <button onclick="window.switchLeaderboardType('teams')" id="tab-teams" class="flex-1 sm:flex-none px-7 py-2.5 rounded-lg text-sm font-bold text-gray-400 hover:text-white transition-all flex items-center justify-center gap-2">
+                    <button onclick="window.switchLeaderboardType('teams')" id="tab-teams" class="flex-1 sm:flex-none px-4 sm:px-7 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-bold text-gray-400 hover:text-white transition-all flex items-center justify-center gap-2">
                         <i class="fas fa-users"></i>
                         <span>Teams</span>
                     </button>
                 </div>
 
-                <div class="flex w-full sm:w-auto gap-1.5 bg-black/60 p-1.5 rounded-xl border border-white/10 overflow-x-auto custom-scroll">
-                    <button type="button" onclick="window.switchLeaderboardScope('global')" id="scope-global" class="scope-btn flex-1 sm:flex-none justify-center whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold bg-white/15 text-white border border-white/20 shadow-sm transition-all flex items-center gap-1.5">
+                <div class="flex w-full sm:w-auto gap-1 bg-black/60 p-1 sm:p-1.5 rounded-xl border border-white/10 overflow-x-auto custom-scroll">
+                    <button type="button" onclick="window.switchLeaderboardScope('global')" id="scope-global" class="scope-btn flex-1 sm:flex-none justify-center whitespace-nowrap px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs font-bold bg-white/15 text-white border border-white/20 shadow-sm transition-all flex items-center gap-1.5">
                         <i class="fas fa-globe text-[11px]"></i> <span>Global</span>
                     </button>
-                    <button type="button" onclick="window.switchLeaderboardScope('university')" id="scope-university" class="scope-btn flex-1 sm:flex-none justify-center whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold text-gray-400 hover:text-white hover:bg-white/5 border border-transparent transition-all flex items-center gap-1.5">
+                    <button type="button" onclick="window.switchLeaderboardScope('university')" id="scope-university" class="scope-btn flex-1 sm:flex-none justify-center whitespace-nowrap px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-xs font-bold text-gray-400 hover:text-white hover:bg-white/5 border border-transparent transition-all flex items-center gap-1.5">
                         <i class="fas fa-university text-[11px]"></i> <span>My University</span>
                     </button>
                 </div>
             </div>
 
-            <div id="podium-container" class="flex justify-center items-end gap-3 sm:gap-6 mb-12 min-h-[300px] pt-12 px-2"></div>
+            <div id="podium-container" class="flex justify-center items-end gap-2 sm:gap-6 mb-6 sm:mb-12 min-h-[240px] sm:min-h-[300px] pt-8 sm:pt-12 px-1 sm:px-2"></div>
 
-            <div class="mb-6 relative w-full max-w-2xl mx-auto">
-                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                    <i class="fas fa-search text-gray-400 text-sm"></i>
+            <div class="mb-4 sm:mb-6 relative w-full max-w-2xl mx-auto">
+                <div class="absolute inset-y-0 left-0 pl-3.5 sm:pl-4 flex items-center pointer-events-none">
+                    <i class="fas fa-search text-gray-400 text-xs sm:text-sm"></i>
                 </div>
                 <input type="text" id="leaderboard-search" onkeyup="window.filterLeaderboardSearch()" 
                        placeholder="Search by name, team, or university..." 
-                       class="w-full bg-[#161616]/90 border border-b-border rounded-2xl py-3.5 pl-11 pr-4 text-white placeholder-gray-500 focus:outline-none focus:border-b-primary focus:ring-2 focus:ring-b-primary/40 transition-all shadow-inner backdrop-blur-md text-sm">
+                       class="w-full bg-[#161616]/90 border border-b-border rounded-xl sm:rounded-2xl py-2.5 sm:py-3.5 pl-9 sm:pl-11 pr-4 text-white placeholder-gray-500 focus:outline-none focus:border-b-primary focus:ring-2 focus:ring-b-primary/40 transition-all shadow-inner backdrop-blur-md text-xs sm:text-sm">
             </div>
 
-            <div class="bg-[#161616]/90 rounded-3xl border border-b-border overflow-hidden shadow-2xl backdrop-blur-xl">
-                <div class="flex items-center px-4 sm:px-6 py-4 bg-white/[0.03] border-b border-white/10 text-xs font-black text-gray-400 uppercase tracking-widest">
-                    <div class="w-14 sm:w-16 text-center">Rank</div>
-                    <div class="flex-1 text-left pl-4">Competitor</div>
+            <div class="bg-[#161616]/90 rounded-2xl sm:rounded-3xl border border-b-border overflow-hidden shadow-2xl backdrop-blur-xl">
+                <div class="flex items-center px-2.5 sm:px-6 py-3 sm:py-4 bg-white/[0.03] border-b border-white/10 text-[10px] sm:text-xs font-black text-gray-400 uppercase tracking-widest">
+                    <div class="w-11 sm:w-16 text-center">Rank</div>
+                    <div class="flex-1 text-left pl-2.5 sm:pl-4">Competitor</div>
                     <div class="hidden sm:block w-48 text-left" id="col-header-context">University / Team</div>
-                    <div class="hidden md:block w-44 text-left">Tier & Badge</div>
-                    <div class="w-28 text-right pr-4">Points</div>
+                    <div class="hidden md:block w-44 text-left">Tier &amp; Badge</div>
+                    <div class="w-20 sm:w-28 text-right pr-1 sm:pr-4">Points</div>
                 </div>
 
                 <div id="leaderboard-list" class="divide-y divide-white/5">
@@ -786,27 +794,34 @@
                 </div>
             </div>
 
-            <div id="sticky-user-rank" class="fixed bottom-6 left-1/2 -translate-x-1/2 w-[92%] max-w-2xl bg-[#161616]/95 border border-b-border rounded-2xl shadow-[0_15px_50px_rgba(0,0,0,0.85)] p-4 flex items-center justify-between z-50 transform translate-y-[200%] transition-transform duration-500 backdrop-blur-2xl">
-                <div class="flex items-center gap-4">
-                    <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-teal-500/20 to-teal-900/40 flex items-center justify-center border border-teal-500/40 shadow-inner">
-                        <span class="text-xl font-black text-teal-300 font-mono" id="sticky-rank-num">#0</span>
+            <div id="sticky-user-rank" class="fixed bottom-3 sm:bottom-6 left-1/2 -translate-x-1/2 w-[94%] sm:w-[92%] max-w-2xl bg-[#161616]/95 border border-b-border rounded-2xl shadow-[0_15px_50px_rgba(0,0,0,0.85)] p-3 sm:p-4 flex items-center justify-between gap-2 z-50 transform translate-y-[200%] transition-transform duration-500 backdrop-blur-2xl">
+                <div class="flex items-center gap-2.5 sm:gap-4 min-w-0">
+                    <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-teal-500/20 to-teal-900/40 flex items-center justify-center border border-teal-500/40 shadow-inner shrink-0">
+                        <span class="text-base sm:text-xl font-black text-teal-300 font-mono" id="sticky-rank-num">#0</span>
                     </div>
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <span class="text-white font-bold text-sm">Your Current Rank</span>
-                            <span class="bg-teal-500/20 text-teal-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-teal-500/30">You</span>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 sm:gap-2">
+                            <span class="text-white font-bold text-xs sm:text-sm truncate">Your Current Rank</span>
+                            <span class="bg-teal-500/20 text-teal-300 text-[10px] font-bold px-2 py-0.5 rounded-full border border-teal-500/30 shrink-0">You</span>
                         </div>
-                        <p class="text-xs text-gray-400 mt-0.5" id="sticky-diff-text">Keep pushing forward!</p>
+                        <p class="text-[11px] sm:text-xs text-gray-400 mt-0.5 truncate" id="sticky-diff-text">Keep pushing forward!</p>
                     </div>
                 </div>
-                <div class="text-right flex items-center gap-2">
-                    <div class="bg-amber-400/10 border border-amber-400/30 px-3.5 py-1.5 rounded-xl shadow-inner flex items-center gap-1.5">
-                        <i class="fas fa-bolt text-amber-400 text-xs"></i>
-                        <span class="text-xl font-black text-amber-400 font-mono" id="sticky-points">0 XP</span>
+                <div class="text-right flex items-center gap-2 shrink-0">
+                    <div class="bg-amber-400/10 border border-amber-400/30 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-xl shadow-inner flex items-center gap-1.5">
+                        <i class="fas fa-bolt text-amber-400 text-[10px] sm:text-xs"></i>
+                        <span class="text-sm sm:text-xl font-black text-amber-400 font-mono whitespace-nowrap" id="sticky-points">0 XP</span>
                     </div>
                 </div>
             </div>
         </section>
+
+        <footer class="mt-8 pt-4 pb-2 border-t border-white/5 select-none flex items-center justify-center md:justify-end gap-2 text-xs text-gray-500/80">
+            <img src="../assets/icons/zdc-icon-192.png" alt="ZDC" class="w-5 h-5 rounded-full opacity-60 grayscale">
+            <span class="font-bold text-gray-400">ZDC LMS &copy; 2026</span>
+            <span class="hidden sm:inline opacity-60">|</span>
+            <span class="hidden sm:inline">Zagazig Digital Community</span>
+        </footer>
     </main>
 
     <div id="panel-overlay" onclick="closeCreatePostPanel()" class="fixed inset-0 bg-black/80 z-[200] hidden backdrop-blur-sm transition-opacity"></div>
@@ -1504,14 +1519,6 @@
     </div>
 
     <div id="toast-container" class="fixed bottom-6 right-6 z-[200] flex flex-col gap-3 pointer-events-none"></div>
-    <footer class="fixed bottom-2.5 right-10 z-20 pointer-events-none select-none flex items-center gap-2 text-xs md:text-sm text-gray-500/80">
-        <div class="flex items-center gap-2">
-            <img src="../assets/icons/zdc-icon-192.png" class="w-5 h-5 rounded-full opacity-60 grayscale hover:grayscale-0 transition-all">
-            <span class="font-bold text-gray-400">ZDC LMS &copy; 2026</span>
-            <span class="hidden md:inline opacity-60">|</span>
-            <span class="hidden md:inline">Zagazig Digital Community</span>
-        </div>
-    </footer>
     <script type="module" src="../js/student-dash.js?v=3.0"></script>
     <script type="module" src="../js/omni-search.js?v=3.0"></script>
     <script type="module" src="../js/pwa-handler.js?v=3.0"></script>
@@ -1630,6 +1637,8 @@
             activeBtn.classList.add('bg-b-primary/10', 'text-b-primary', 'font-bold');
             activeBtn.classList.remove('text-gray-400');
         }
+
+        window.dispatchEvent(new CustomEvent('zdc:tabchange', { detail: { tabId: id } }));
 
         if (id === 'overview' && typeof window.renderOverview === 'function') {
             window.renderOverview();

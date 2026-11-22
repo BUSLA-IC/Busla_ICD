@@ -9,6 +9,7 @@ import { initNotificationsSystem } from './notifications-handler.js';
 import { RANKS_DATA } from './badges-data.js';
 import { TEAM_RANKS_DATA } from './team-badges-data.js';
 import { formatDurationString } from './time-format-core.js';
+import { initMobileDock } from './mobile-dock.js';
 
 // ==========================================
 // 1. GLOBAL STATE & CONFIGURATION
@@ -35,6 +36,7 @@ let currentGradingSubmission = null;
 let hasInitialized = false;
 
 document.addEventListener('DOMContentLoaded', async () => {
+    initMobileDock('leader');
     initSettingsModal();
     initTeamSettingsModal();
     setupEventListeners();

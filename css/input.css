@@ -408,6 +408,21 @@ img[src*="ui-avatars.com"]:not([src*="background=222222"]) {
   }
 }
 
+@media (max-width: 767px) {
+  body.has-zdc-dash-dock main {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  body.has-zdc-dash-dock #toast-container {
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 0.75rem !important;
+  }
+
+  body.has-zdc-dash-dock #sticky-user-rank {
+    bottom: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
 .zdc-mobile-dock {
   position: fixed;
   left: 0;
@@ -708,6 +723,17 @@ img[src*="ui-avatars.com"]:not([src*="background=222222"]) {
   background-color: #222222;
 }
 
+.zdc-sheet-row.is-current-tab {
+  background-color: rgba(239, 236, 230, 0.1);
+  border: 1px solid rgba(239, 236, 230, 0.2);
+}
+
+.zdc-sheet-row.is-current-tab .zdc-sheet-row-icon {
+  background-color: #EFECE6;
+  color: #0D0D0D;
+  border-color: #EFECE6;
+}
+
 .zdc-sheet-row-icon {
   width: 34px;
   height: 34px;
@@ -857,6 +883,137 @@ footer {
     opacity: 0.18;
   }
 }
+
+/* ==========================================================================
+   Dashboard Sticky Header Container-Aware Layout (Sidebar Open vs Collapsed)
+   ========================================================================== */
+.zdc-header-shell {
+  container-type: inline-size;
+  container-name: dash-header;
+  width: 100%;
+}
+
+.zdc-dash-header {
+  width: 100%;
+  min-width: 0;
+}
+
+.zdc-welcome-card {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.zdc-dash-actions {
+  min-width: 0;
+}
+
+/* Hide expanded "Search..." label & kbd unless header container itself has room */
+.zdc-search-label,
+.zdc-search-kbd {
+  display: none !important;
+}
+
+@container dash-header (min-width: 980px) {
+  .zdc-search-label {
+    display: inline !important;
+  }
+}
+
+@container dash-header (min-width: 1100px) {
+  .zdc-search-kbd {
+    display: inline-block !important;
+  }
+}
+
+/* Compact single-row fit when header container is 841px–979px (e.g. 1280px desktop with sidebar open) */
+@container dash-header (max-width: 979px) {
+  .zdc-dash-header {
+    gap: 0.625rem !important;
+  }
+
+  .zdc-dash-actions {
+    gap: 0.5rem !important;
+  }
+
+  .zdc-xp-pill {
+    padding-left: 0.55rem !important;
+    padding-right: 0.55rem !important;
+    gap: 0.45rem !important;
+  }
+
+  .zdc-portal-btn {
+    padding-left: 0.65rem !important;
+    padding-right: 0.65rem !important;
+    gap: 0.375rem !important;
+  }
+}
+
+/* Medium-narrow header when sidebar is expanded on laptops/tablets (<= 840px header width on md+):
+   wrap cleanly onto 2 balanced rows so Welcome Card and XP pills never collide or truncate */
+@media (min-width: 768px) {
+  @container dash-header (max-width: 840px) {
+    .zdc-dash-header {
+      flex-wrap: wrap !important;
+      row-gap: 0.625rem !important;
+    }
+
+    #user-welcome-banner {
+      flex: 1 1 100% !important;
+      width: 100% !important;
+      max-width: 100% !important;
+    }
+
+    .zdc-welcome-card {
+      flex: 1 1 auto !important;
+    }
+
+    .zdc-dash-actions {
+      flex: 1 1 100% !important;
+      width: 100% !important;
+      flex-wrap: wrap !important;
+      justify-content: space-between !important;
+      padding-top: 0.625rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+  }
+
+  /* Compact Row 2 controls at narrow tablet + open sidebar (e.g. 768px -> ~432px container) */
+  @container dash-header (max-width: 520px) {
+    .zdc-dash-actions {
+      gap: 0.375rem !important;
+    }
+
+    .zdc-dash-actions > div {
+      gap: 0.375rem !important;
+    }
+
+    .zdc-xp-pill {
+      padding: 0.35rem 0.5rem !important;
+      gap: 0.35rem !important;
+    }
+
+    .zdc-xp-pill > div:first-child {
+      width: 1.5rem !important;
+      height: 1.5rem !important;
+    }
+
+    .zdc-dash-actions button[onclick*="switchTab"],
+    .zdc-dash-actions button[onclick*="openOmniSearch"] {
+      width: 2.125rem !important;
+      min-width: 2.125rem !important;
+      height: 2.125rem !important;
+      padding: 0 !important;
+    }
+
+    .zdc-portal-btn {
+      padding: 0.45rem 0.6rem !important;
+      font-size: 0.75rem !important;
+      gap: 0.3rem !important;
+    }
+  }
+}
+
 
 
 

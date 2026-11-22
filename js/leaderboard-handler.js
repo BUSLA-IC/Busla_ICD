@@ -74,7 +74,7 @@ async function loadGlobalHeroStats() {
         if (hSBadge) {
             const srData = getRankDataForMember(sPts);
             hSBadge.innerText = srData.title;
-            hSBadge.className = `text-sm font-bold uppercase ${srData.color}`;
+            hSBadge.className = `text-[11px] sm:text-sm font-bold uppercase tracking-wide truncate ${srData.color || ''}`;
         }
 
         const hTRank = document.getElementById('hero-team-rank');
@@ -86,7 +86,7 @@ async function loadGlobalHeroStats() {
         if (hTBadge) {
             const trData = getRankDataForTeam(tPts);
             hTBadge.innerText = trData.title;
-            hTBadge.className = `text-sm font-bold uppercase ${trData.color}`;
+            hTBadge.className = `text-[11px] sm:text-sm font-bold uppercase tracking-wide truncate ${trData.color || 'text-teal-300'}`;
         }
     } catch (e) {}
 }
@@ -303,14 +303,14 @@ function renderLeaderboard(items, isSearchMode = false) {
         const youBadge = isMe ? `<span class="bg-teal-500/20 text-teal-300 border border-teal-500/40 text-[10px] font-black px-2 py-0.5 rounded-full ml-1.5 shadow-sm">You</span>` : '';
 
         html += `
-        <div class="flex items-center px-4 sm:px-6 py-4 transition-all ${rowStyles}">
-            <div class="w-14 sm:w-16 text-center shrink-0">${rankDisplay}</div>
+        <div class="flex items-center px-2.5 sm:px-6 py-3 sm:py-4 transition-all ${rowStyles}">
+            <div class="w-11 sm:w-16 text-center shrink-0">${rankDisplay}</div>
             
-            <div class="flex-1 flex items-center gap-3 sm:gap-4 pl-3 sm:pl-4 border-r border-white/5 pr-4 min-w-0">
-                <img src="${avatar}" class="w-12 h-12 rounded-2xl object-cover bg-black border border-white/10 shadow-md shrink-0">
+            <div class="flex-1 flex items-center gap-2.5 sm:gap-4 pl-2.5 sm:pl-4 border-r border-white/5 pr-2 sm:pr-4 min-w-0">
+                <img src="${avatar}" class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl object-cover bg-black border border-white/10 shadow-md shrink-0">
                 <div class="min-w-0 flex flex-col justify-center">
-                    <div class="flex items-center gap-1.5 mb-1 flex-wrap">
-                        <h4 class="font-bold text-white text-sm sm:text-base leading-tight truncate max-w-[180px] sm:max-w-none" title="${name}">${name}</h4>
+                    <div class="flex items-center gap-1.5 mb-0.5 sm:mb-1 flex-wrap">
+                        <h4 class="font-bold text-white text-xs sm:text-base leading-tight truncate max-w-[140px] sm:max-w-none" title="${name}">${name}</h4>
                         ${youBadge}
                         ${roleBadge}
                     </div>
@@ -326,10 +326,10 @@ function renderLeaderboard(items, isSearchMode = false) {
                 ${badgeHTML}
             </div>
             
-            <div class="w-28 text-right pr-2 shrink-0">
-                <div class="flex items-center gap-1.5 bg-amber-400/10 border border-amber-400/25 px-3 py-1.5 rounded-xl w-fit ml-auto shadow-sm">
-                    <i class="fas fa-bolt text-amber-400 text-xs"></i>
-                    <span class="text-amber-400 text-sm sm:text-base font-mono font-black">${points} XP</span>
+            <div class="w-20 sm:w-28 text-right pr-0.5 sm:pr-2 shrink-0">
+                <div class="flex items-center gap-1 sm:gap-1.5 bg-amber-400/10 border border-amber-400/25 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl w-fit ml-auto shadow-sm">
+                    <i class="fas fa-bolt text-amber-400 text-[10px] sm:text-xs"></i>
+                    <span class="text-amber-400 text-xs sm:text-base font-mono font-black whitespace-nowrap">${points} XP</span>
                 </div>
             </div>
         </div>
@@ -500,11 +500,11 @@ window.switchLeaderboardType = (type) => {
     if(searchInput) searchInput.value = '';
     
     if (type === 'students') {
-        btnS.className = "flex-1 sm:flex-none px-7 py-2.5 rounded-lg text-sm font-bold transition-all bg-white text-black shadow-lg flex items-center justify-center gap-2";
-        btnT.className = "flex-1 sm:flex-none px-7 py-2.5 rounded-lg text-sm font-bold text-gray-400 hover:text-white transition-all flex items-center justify-center gap-2";
+        btnS.className = "flex-1 sm:flex-none px-4 sm:px-7 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-b-primary text-[#0D0D0D] shadow-lg flex items-center justify-center gap-2";
+        btnT.className = "flex-1 sm:flex-none px-4 sm:px-7 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-bold text-gray-400 hover:text-white transition-all flex items-center justify-center gap-2";
     } else {
-        btnT.className = "flex-1 sm:flex-none px-7 py-2.5 rounded-lg text-sm font-bold transition-all bg-white text-black shadow-lg flex items-center justify-center gap-2";
-        btnS.className = "flex-1 sm:flex-none px-7 py-2.5 rounded-lg text-sm font-bold text-gray-400 hover:text-white transition-all flex items-center justify-center gap-2";
+        btnT.className = "flex-1 sm:flex-none px-4 sm:px-7 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all bg-b-primary text-[#0D0D0D] shadow-lg flex items-center justify-center gap-2";
+        btnS.className = "flex-1 sm:flex-none px-4 sm:px-7 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-bold text-gray-400 hover:text-white transition-all flex items-center justify-center gap-2";
     }
     window.fetchAndRenderLeaderboard();
 };

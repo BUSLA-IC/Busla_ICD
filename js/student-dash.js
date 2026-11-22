@@ -8,6 +8,7 @@ import { initNotificationsSystem } from './notifications-handler.js';
 import { RANKS_DATA } from './badges-data.js';
 import { TEAM_RANKS_DATA } from './team-badges-data.js';
 import { formatDurationString } from './time-format-core.js';
+import { initMobileDock } from './mobile-dock.js';
 
 // ==========================================
 // 1. GLOBAL STATE & CONFIGURATION
@@ -35,6 +36,7 @@ let currentGradingSubmission = null;
 let hasInitialized = false;
 
 document.addEventListener('DOMContentLoaded', async () => {
+    initMobileDock('student');
     window.addEventListener('hashchange', () => {
         const hash = window.location.hash ? window.location.hash.substring(1).trim() : '';
         const validTabs = ['overview', 'roadmap', 'squad', 'announcements', 'calendar', 'rank', 'team-rank', 'leaderboard'];

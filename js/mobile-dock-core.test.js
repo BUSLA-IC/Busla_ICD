@@ -1,11 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+    detectDockMode,
+    resolveDashboardDockTab,
     resolveDockActiveTab,
     transitionDockSheet,
     buildDockUrls,
     evaluateSheetDrag
 } from './mobile-dock-core.js';
+
+test('detectDockMode and resolveDashboardDockTab route student and leader dashboard tabs properly', () => {
+    assert.equal(detectDockMode('/'), 'site');
+    assert.equal(detectDockMode('/pages/about.html'), 'site');
+    assert.equal(detectDockMode('/pages/student-dash.html'), 'student');
+    assert.equal(detectDockMode('/pages/leader-dash.html'), 'leader');
+
+    assert.equal(resolveDashboardDockTab('student', 'overview'), 'overview');
+    assert.equal(resolveDashboardDockTab('student', 'roadmap'), 'roadmap');
+    assert.equal(resolveDashboardDockTab('student', 'squad'), 'squad');
+    assert.equal(resolveDashboardDockTab('student', 'leaderboard'), 'menu');
+    assert.equal(resolveDashboardDockTab('student', 'calendar'), 'menu');
+
+    assert.equal(resolveDashboardDockTab('leader', 'overview'), 'overview');
+    assert.equal(resolveDashboardDockTab('leader', 'assignments'), 'assignments');
+    assert.equal(resolveDashboardDockTab('leader', 'grading'), 'grading');
+    assert.equal(resolveDashboardDockTab('leader', 'roadmap'), 'menu');
+    assert.equal(resolveDashboardDockTab('leader', 'squad'), 'menu');
+    assert.equal(resolveDashboardDockTab('leader', 'leaderboard'), 'menu');
+});
 
 test('resolveDockActiveTab maps root, roadmap, secondary modules, and about pages accurately', () => {
     assert.equal(resolveDockActiveTab('/', ''), 'home');

@@ -6,6 +6,41 @@
 export const DOCK_TABS = ['home', 'roadmap', 'about', 'menu'];
 
 /**
+ * Detect which mobile dock configuration applies to the current pathname.
+ *
+ * @param {string} pathname
+ * @returns {'site' | 'student' | 'leader'}
+ */
+export function detectDockMode(pathname = '/') {
+    const cleanPath = String(pathname || '').toLowerCase();
+    if (cleanPath.includes('leader-dash')) return 'leader';
+    if (cleanPath.includes('student-dash')) return 'student';
+    return 'site';
+}
+
+/**
+ * Map the active dashboard tab id to the corresponding highlighted slot on the mobile bottom dock.
+ * Tabs that live inside Quick Actions or Menu sheets highlight the 'menu' slot.
+ *
+ * @param {'student' | 'leader'} mode
+ * @param {string} activeTab
+ * @returns {string}
+ */
+export function resolveDashboardDockTab(mode, activeTab = 'overview') {
+    const cleanTab = String(activeTab || 'overview').toLowerCase().trim() || 'overview';
+    if (mode === 'leader') {
+        if (cleanTab === 'overview' || cleanTab === 'assignments' || cleanTab === 'grading') {
+            return cleanTab;
+        }
+        return 'menu';
+    }
+    if (cleanTab === 'overview' || cleanTab === 'roadmap' || cleanTab === 'squad') {
+        return cleanTab;
+    }
+    return 'menu';
+}
+
+/**
  * Determine which bottom dock tab should be highlighted for a given URL pathname and hash.
  *
  * @param {string} pathname
@@ -53,7 +88,7 @@ export function transitionDockSheet(currentSheet, action) {
  * Build base-relative hrefs so the dock works identically from both /index.html and /pages/*.html.
  *
  * @param {string} pathname
- * @returns {{ home: string, roadmap: string, courses: string, tools: string, library: string, experts: string, about: string, login: string, signup: string, apply: string }}
+ * @returns {{ home: string, roadmap: string, courses: string, tools: string, library: string, experts: string, about: string, login: string, signup: string, apply: string, logo: string }}
  */
 export function buildDockUrls(pathname = '/') {
     const cleanPath = String(pathname || '').toLowerCase();
