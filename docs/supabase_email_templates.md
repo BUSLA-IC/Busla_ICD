@@ -2,7 +2,7 @@
 
 - **Language:** English (`lang="en"`, `dir="ltr"`)
 - **Palette:** ZDC Official Monochrome (`#0D0D0D` background, `#161616` surface, `#222222` card, `#2E2E2E` border, `#EFECE6` primary accent button with `#0D0D0D` ink, `#FFFFFF` headings, `#8E8E8E` muted copy)
-- **Prerequisite:** Set your deployed HTTPS domain in **Supabase Dashboard → Authentication → URL Configuration → Site URL** so `{{ .SiteURL }}/assets/icons/zdc-icon-192.png` loads in email clients.
+- **Prerequisite:** Set your deployed HTTPS domain in **Supabase Dashboard → Authentication → URL Configuration → Site URL** and deploy `assets/icons/zdc-email-logo.png` so `{{ .SiteURL }}/assets/icons/zdc-email-logo.png` loads in email clients.
 
 ---
 
@@ -403,30 +403,258 @@ Your ZDC Verification Code
 
 ---
 
-## 7. Security Notifications (Password / Email / Phone / Sign-in Method / MFA)
+## 7. Password changed
 
-Use these templates in the **Security** section if you enable any security alert toggles:
+**Subject:**
+```text
+Your ZDC Password Was Changed
+```
 
-### 7a. Password changed
-- **Subject:** `Your ZDC Password Was Changed`
-- **Body:** Replace the main content block with:
-  - Badge: `Security Alert`
-  - Heading: `Password Updated`
-  - Message: `This is a confirmation that the password for your ZDC account <strong style="color:#FFFFFF;">{{ .Email }}</strong> was recently changed. If you did not perform this change, reset your password immediately or contact ZDC support.`
+**Body (Source):**
+```html
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="supported-color-schemes" content="dark">
+  <title>Password Changed | ZDC</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #0D0D0D; font-family: 'Plus Jakarta Sans', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #EFECE6;">
+  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #0D0D0D; padding: 40px 16px;">
+    <tr>
+      <td align="center">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #161616; border: 1px solid #2E2E2E; border-radius: 16px; overflow: hidden;">
+          <tr>
+            <td align="center" style="padding: 36px 24px 28px; background-color: #121212; border-bottom: 1px solid #2E2E2E;">
+              <img src="{{ .SiteURL }}/assets/icons/zdc-email-logo.png" alt="ZDC" width="64" height="64" style="display: block; border-radius: 14px; border: 1px solid #2E2E2E; background-color: #EFECE6; margin-bottom: 14px;">
+              <h1 style="margin: 0; color: #FFFFFF; font-size: 24px; font-weight: 800; letter-spacing: 0.04em;">ZDC</h1>
+              <p style="margin: 6px 0 0; color: #8E8E8E; font-size: 11px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase;">Zagazig Digital Community</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 36px 32px; text-align: left;">
+              <span style="display: inline-block; padding: 5px 12px; border-radius: 8px; background-color: #222222; border: 1px solid #2E2E2E; color: #EFECE6; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 16px;">Security Alert</span>
+              <h2 style="margin: 0 0 14px; color: #FFFFFF; font-size: 22px; font-weight: 700; line-height: 1.3;">Password Updated</h2>
+              <p style="margin: 0 0 22px; color: #C8C5BE; font-size: 15px; line-height: 1.7;">This is a confirmation that the password for your ZDC account has been recently changed:</p>
+              <div style="background-color: #222222; border: 1px solid #2E2E2E; border-radius: 10px; padding: 14px 16px; margin-bottom: 22px;">
+                <p style="margin: 0 0 6px; color: #8E8E8E; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px;">Account</p>
+                <p style="margin: 0; color: #FFFFFF; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 14px; font-weight: 600;">{{ .Email }}</p>
+              </div>
+              <div style="background-color: #121212; border-left: 3px solid #EFECE6; border-radius: 8px; padding: 14px 16px;">
+                <p style="margin: 0; color: #C8C5BE; font-size: 13px; line-height: 1.6;">If you did not perform this change, reset your password immediately or contact ZDC support.</p>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="background-color: #121212; padding: 24px 28px; border-top: 1px solid #2E2E2E;">
+              <p style="margin: 0 0 6px; color: #8E8E8E; font-size: 12px;">This is an automated security notification from ZDC.</p>
+              <p style="margin: 0 0 8px; color: #5A5A5A; font-size: 11px;">&copy; 2026 ZDC — Zagazig Digital Community. All rights reserved.</p>
+              <p style="margin: 0; color: #8E8E8E; font-size: 11px;">Developed by <a href="https://ahmed-attia-portfolio-git-main-ahm3d0xs-projects.vercel.app/" target="_blank" style="color: #EFECE6; text-decoration: none; border-bottom: 1px solid #5A5A5A;">Ahmed M Attia</a></p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+```
 
-### 7b. Email address changed
-- **Subject:** `Your ZDC Email Address Was Changed`
-- **Message:** `The email address associated with your ZDC account has been updated from <strong style="color:#C8C5BE;">{{ .OldEmail }}</strong> to <strong style="color:#FFFFFF;">{{ .Email }}</strong>. If you did not authorize this change, contact ZDC support immediately.`
+---
 
-### 7c. Phone number changed
-- **Subject:** `Your ZDC Phone Number Was Changed`
-- **Message:** `The phone number for <strong style="color:#FFFFFF;">{{ .Email }}</strong> was updated from <strong style="color:#C8C5BE;">{{ .OldPhone }}</strong> to <strong style="color:#FFFFFF;">{{ .Phone }}</strong>. If you did not make this change, contact ZDC support immediately.`
+## 8. Email address changed
 
-### 7d. Sign-in method linked / Sign-in method removed
-- **Linked Subject:** `New Sign-In Method Linked | ZDC`
-- **Linked Message:** `A new sign-in provider (<strong style="color:#FFFFFF;">{{ .Provider }}</strong>) was linked to <strong style="color:#FFFFFF;">{{ .Email }}</strong>.`
+**Subject:**
+```text
+Your ZDC Email Address Was Changed
+```
 
-#### Sign-in method removed
+**Body (Source):**
+```html
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="supported-color-schemes" content="dark">
+  <title>Email Address Changed | ZDC</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #0D0D0D; font-family: 'Plus Jakarta Sans', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #EFECE6;">
+  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #0D0D0D; padding: 40px 16px;">
+    <tr>
+      <td align="center">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #161616; border: 1px solid #2E2E2E; border-radius: 16px; overflow: hidden;">
+          <tr>
+            <td align="center" style="padding: 36px 24px 28px; background-color: #121212; border-bottom: 1px solid #2E2E2E;">
+              <img src="{{ .SiteURL }}/assets/icons/zdc-email-logo.png" alt="ZDC" width="64" height="64" style="display: block; border-radius: 14px; border: 1px solid #2E2E2E; background-color: #EFECE6; margin-bottom: 14px;">
+              <h1 style="margin: 0; color: #FFFFFF; font-size: 24px; font-weight: 800; letter-spacing: 0.04em;">ZDC</h1>
+              <p style="margin: 6px 0 0; color: #8E8E8E; font-size: 11px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase;">Zagazig Digital Community</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 36px 32px; text-align: left;">
+              <span style="display: inline-block; padding: 5px 12px; border-radius: 8px; background-color: #222222; border: 1px solid #2E2E2E; color: #EFECE6; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 16px;">Security Alert</span>
+              <h2 style="margin: 0 0 14px; color: #FFFFFF; font-size: 22px; font-weight: 700; line-height: 1.3;">Email Address Updated</h2>
+              <p style="margin: 0 0 22px; color: #C8C5BE; font-size: 15px; line-height: 1.7;">The email address associated with your ZDC account has been updated:</p>
+              <div style="background-color: #222222; border: 1px solid #2E2E2E; border-radius: 10px; padding: 14px 16px; margin-bottom: 22px;">
+                <p style="margin: 0 0 6px; color: #8E8E8E; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px;">Previous Email</p>
+                <p style="margin: 0 0 12px; color: #C8C5BE; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 13px;">{{ .OldEmail }}</p>
+                <p style="margin: 0 0 6px; color: #8E8E8E; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px;">Current Email</p>
+                <p style="margin: 0; color: #FFFFFF; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 14px; font-weight: 700;">{{ .Email }}</p>
+              </div>
+              <div style="background-color: #121212; border-left: 3px solid #EFECE6; border-radius: 8px; padding: 14px 16px;">
+                <p style="margin: 0; color: #C8C5BE; font-size: 13px; line-height: 1.6;">If you did not authorize this change, contact ZDC support immediately.</p>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="background-color: #121212; padding: 24px 28px; border-top: 1px solid #2E2E2E;">
+              <p style="margin: 0 0 6px; color: #8E8E8E; font-size: 12px;">This is an automated security notification from ZDC.</p>
+              <p style="margin: 0 0 8px; color: #5A5A5A; font-size: 11px;">&copy; 2026 ZDC — Zagazig Digital Community. All rights reserved.</p>
+              <p style="margin: 0; color: #8E8E8E; font-size: 11px;">Developed by <a href="https://ahmed-attia-portfolio-git-main-ahm3d0xs-projects.vercel.app/" target="_blank" style="color: #EFECE6; text-decoration: none; border-bottom: 1px solid #5A5A5A;">Ahmed M Attia</a></p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+```
+
+---
+
+## 9. Phone number changed
+
+**Subject:**
+```text
+Your ZDC Phone Number Was Changed
+```
+
+**Body (Source):**
+```html
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="supported-color-schemes" content="dark">
+  <title>Phone Number Changed | ZDC</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #0D0D0D; font-family: 'Plus Jakarta Sans', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #EFECE6;">
+  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #0D0D0D; padding: 40px 16px;">
+    <tr>
+      <td align="center">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #161616; border: 1px solid #2E2E2E; border-radius: 16px; overflow: hidden;">
+          <tr>
+            <td align="center" style="padding: 36px 24px 28px; background-color: #121212; border-bottom: 1px solid #2E2E2E;">
+              <img src="{{ .SiteURL }}/assets/icons/zdc-email-logo.png" alt="ZDC" width="64" height="64" style="display: block; border-radius: 14px; border: 1px solid #2E2E2E; background-color: #EFECE6; margin-bottom: 14px;">
+              <h1 style="margin: 0; color: #FFFFFF; font-size: 24px; font-weight: 800; letter-spacing: 0.04em;">ZDC</h1>
+              <p style="margin: 6px 0 0; color: #8E8E8E; font-size: 11px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase;">Zagazig Digital Community</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 36px 32px; text-align: left;">
+              <span style="display: inline-block; padding: 5px 12px; border-radius: 8px; background-color: #222222; border: 1px solid #2E2E2E; color: #EFECE6; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 16px;">Security Alert</span>
+              <h2 style="margin: 0 0 14px; color: #FFFFFF; font-size: 22px; font-weight: 700; line-height: 1.3;">Phone Number Updated</h2>
+              <p style="margin: 0 0 22px; color: #C8C5BE; font-size: 15px; line-height: 1.7;">The phone number for <strong style="color: #FFFFFF;">{{ .Email }}</strong> has been updated:</p>
+              <div style="background-color: #222222; border: 1px solid #2E2E2E; border-radius: 10px; padding: 14px 16px; margin-bottom: 22px;">
+                <p style="margin: 0 0 6px; color: #8E8E8E; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px;">Previous Phone</p>
+                <p style="margin: 0 0 12px; color: #C8C5BE; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 13px;">{{ .OldPhone }}</p>
+                <p style="margin: 0 0 6px; color: #8E8E8E; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px;">New Phone</p>
+                <p style="margin: 0; color: #FFFFFF; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 14px; font-weight: 700;">{{ .Phone }}</p>
+              </div>
+              <div style="background-color: #121212; border-left: 3px solid #EFECE6; border-radius: 8px; padding: 14px 16px;">
+                <p style="margin: 0; color: #C8C5BE; font-size: 13px; line-height: 1.6;">If you did not make this change, contact ZDC support immediately.</p>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="background-color: #121212; padding: 24px 28px; border-top: 1px solid #2E2E2E;">
+              <p style="margin: 0 0 6px; color: #8E8E8E; font-size: 12px;">This is an automated security notification from ZDC.</p>
+              <p style="margin: 0 0 8px; color: #5A5A5A; font-size: 11px;">&copy; 2026 ZDC — Zagazig Digital Community. All rights reserved.</p>
+              <p style="margin: 0; color: #8E8E8E; font-size: 11px;">Developed by <a href="https://ahmed-attia-portfolio-git-main-ahm3d0xs-projects.vercel.app/" target="_blank" style="color: #EFECE6; text-decoration: none; border-bottom: 1px solid #5A5A5A;">Ahmed M Attia</a></p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+```
+
+---
+
+## 10. Sign-in method linked
+
+**Subject:**
+```text
+New Sign-In Method Linked | ZDC
+```
+
+**Body (Source):**
+```html
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="supported-color-schemes" content="dark">
+  <title>Sign-In Method Linked | ZDC</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #0D0D0D; font-family: 'Plus Jakarta Sans', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #EFECE6;">
+  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #0D0D0D; padding: 40px 16px;">
+    <tr>
+      <td align="center">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #161616; border: 1px solid #2E2E2E; border-radius: 16px; overflow: hidden;">
+          <tr>
+            <td align="center" style="padding: 36px 24px 28px; background-color: #121212; border-bottom: 1px solid #2E2E2E;">
+              <img src="{{ .SiteURL }}/assets/icons/zdc-email-logo.png" alt="ZDC" width="64" height="64" style="display: block; border-radius: 14px; border: 1px solid #2E2E2E; background-color: #EFECE6; margin-bottom: 14px;">
+              <h1 style="margin: 0; color: #FFFFFF; font-size: 24px; font-weight: 800; letter-spacing: 0.04em;">ZDC</h1>
+              <p style="margin: 6px 0 0; color: #8E8E8E; font-size: 11px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase;">Zagazig Digital Community</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 36px 32px; text-align: left;">
+              <span style="display: inline-block; padding: 5px 12px; border-radius: 8px; background-color: #222222; border: 1px solid #2E2E2E; color: #EFECE6; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 16px;">Security Notice</span>
+              <h2 style="margin: 0 0 14px; color: #FFFFFF; font-size: 22px; font-weight: 700; line-height: 1.3;">New Sign-In Method Linked</h2>
+              <p style="margin: 0 0 22px; color: #C8C5BE; font-size: 15px; line-height: 1.7;">A new sign-in provider has been linked to your ZDC account:</p>
+              <div style="background-color: #222222; border: 1px solid #2E2E2E; border-radius: 10px; padding: 14px 16px; margin-bottom: 22px;">
+                <p style="margin: 0 0 6px; color: #8E8E8E; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px;">Linked Provider</p>
+                <p style="margin: 0 0 12px; color: #FFFFFF; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 14px; font-weight: 600;">{{ .Provider }}</p>
+                <p style="margin: 0 0 6px; color: #8E8E8E; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px;">Account</p>
+                <p style="margin: 0; color: #EFECE6; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 13px;">{{ .Email }}</p>
+              </div>
+              <div style="background-color: #121212; border-left: 3px solid #EFECE6; border-radius: 8px; padding: 14px 16px;">
+                <p style="margin: 0; color: #C8C5BE; font-size: 13px; line-height: 1.6;">If you did not link this sign-in method, remove it immediately from your account settings and contact ZDC support.</p>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="background-color: #121212; padding: 24px 28px; border-top: 1px solid #2E2E2E;">
+              <p style="margin: 0 0 6px; color: #8E8E8E; font-size: 12px;">This is an automated security notification from ZDC.</p>
+              <p style="margin: 0 0 8px; color: #5A5A5A; font-size: 11px;">&copy; 2026 ZDC — Zagazig Digital Community. All rights reserved.</p>
+              <p style="margin: 0; color: #8E8E8E; font-size: 11px;">Developed by <a href="https://ahmed-attia-portfolio-git-main-ahm3d0xs-projects.vercel.app/" target="_blank" style="color: #EFECE6; text-decoration: none; border-bottom: 1px solid #5A5A5A;">Ahmed M Attia</a></p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+```
+
+---
+
+## 11. Sign-in method removed
+
 **Subject:**
 ```text
 Sign-In Method Removed | ZDC
@@ -486,8 +714,128 @@ Sign-In Method Removed | ZDC
 </html>
 ```
 
-### 7e. MFA method added / MFA method removed
-- **Added Subject:** `MFA Factor Enrolled | ZDC`
-- **Added Message:** `A new multi-factor authentication method (<strong style="color:#FFFFFF;">{{ .FactorType }}</strong>) was enabled for <strong style="color:#FFFFFF;">{{ .Email }}</strong>.`
-- **Removed Subject:** `MFA Factor Removed | ZDC`
-- **Removed Message:** `The multi-factor authentication method (<strong style="color:#FFFFFF;">{{ .FactorType }}</strong>) was removed from <strong style="color:#FFFFFF;">{{ .Email }}</strong>.`
+---
+
+## 12. MFA method added
+
+**Subject:**
+```text
+MFA Factor Enrolled | ZDC
+```
+
+**Body (Source):**
+```html
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="supported-color-schemes" content="dark">
+  <title>MFA Method Added | ZDC</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #0D0D0D; font-family: 'Plus Jakarta Sans', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #EFECE6;">
+  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #0D0D0D; padding: 40px 16px;">
+    <tr>
+      <td align="center">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #161616; border: 1px solid #2E2E2E; border-radius: 16px; overflow: hidden;">
+          <tr>
+            <td align="center" style="padding: 36px 24px 28px; background-color: #121212; border-bottom: 1px solid #2E2E2E;">
+              <img src="{{ .SiteURL }}/assets/icons/zdc-email-logo.png" alt="ZDC" width="64" height="64" style="display: block; border-radius: 14px; border: 1px solid #2E2E2E; background-color: #EFECE6; margin-bottom: 14px;">
+              <h1 style="margin: 0; color: #FFFFFF; font-size: 24px; font-weight: 800; letter-spacing: 0.04em;">ZDC</h1>
+              <p style="margin: 6px 0 0; color: #8E8E8E; font-size: 11px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase;">Zagazig Digital Community</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 36px 32px; text-align: left;">
+              <span style="display: inline-block; padding: 5px 12px; border-radius: 8px; background-color: #222222; border: 1px solid #2E2E2E; color: #EFECE6; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 16px;">Security Notice</span>
+              <h2 style="margin: 0 0 14px; color: #FFFFFF; font-size: 22px; font-weight: 700; line-height: 1.3;">MFA Method Enabled</h2>
+              <p style="margin: 0 0 22px; color: #C8C5BE; font-size: 15px; line-height: 1.7;">A new multi-factor authentication method has been enabled on your ZDC account:</p>
+              <div style="background-color: #222222; border: 1px solid #2E2E2E; border-radius: 10px; padding: 14px 16px; margin-bottom: 22px;">
+                <p style="margin: 0 0 6px; color: #8E8E8E; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px;">MFA Factor</p>
+                <p style="margin: 0 0 12px; color: #FFFFFF; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 14px; font-weight: 600;">{{ .FactorType }}</p>
+                <p style="margin: 0 0 6px; color: #8E8E8E; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px;">Account</p>
+                <p style="margin: 0; color: #EFECE6; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 13px;">{{ .Email }}</p>
+              </div>
+              <div style="background-color: #121212; border-left: 3px solid #EFECE6; border-radius: 8px; padding: 14px 16px;">
+                <p style="margin: 0; color: #C8C5BE; font-size: 13px; line-height: 1.6;">If you did not enroll this MFA factor, secure your account immediately and contact ZDC support.</p>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="background-color: #121212; padding: 24px 28px; border-top: 1px solid #2E2E2E;">
+              <p style="margin: 0 0 6px; color: #8E8E8E; font-size: 12px;">This is an automated security notification from ZDC.</p>
+              <p style="margin: 0 0 8px; color: #5A5A5A; font-size: 11px;">&copy; 2026 ZDC — Zagazig Digital Community. All rights reserved.</p>
+              <p style="margin: 0; color: #8E8E8E; font-size: 11px;">Developed by <a href="https://ahmed-attia-portfolio-git-main-ahm3d0xs-projects.vercel.app/" target="_blank" style="color: #EFECE6; text-decoration: none; border-bottom: 1px solid #5A5A5A;">Ahmed M Attia</a></p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+```
+
+---
+
+## 13. MFA method removed
+
+**Subject:**
+```text
+MFA Factor Removed | ZDC
+```
+
+**Body (Source):**
+```html
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="supported-color-schemes" content="dark">
+  <title>MFA Method Removed | ZDC</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #0D0D0D; font-family: 'Plus Jakarta Sans', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #EFECE6;">
+  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #0D0D0D; padding: 40px 16px;">
+    <tr>
+      <td align="center">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #161616; border: 1px solid #2E2E2E; border-radius: 16px; overflow: hidden;">
+          <tr>
+            <td align="center" style="padding: 36px 24px 28px; background-color: #121212; border-bottom: 1px solid #2E2E2E;">
+              <img src="{{ .SiteURL }}/assets/icons/zdc-email-logo.png" alt="ZDC" width="64" height="64" style="display: block; border-radius: 14px; border: 1px solid #2E2E2E; background-color: #EFECE6; margin-bottom: 14px;">
+              <h1 style="margin: 0; color: #FFFFFF; font-size: 24px; font-weight: 800; letter-spacing: 0.04em;">ZDC</h1>
+              <p style="margin: 6px 0 0; color: #8E8E8E; font-size: 11px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase;">Zagazig Digital Community</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 36px 32px; text-align: left;">
+              <span style="display: inline-block; padding: 5px 12px; border-radius: 8px; background-color: #222222; border: 1px solid #2E2E2E; color: #EFECE6; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 16px;">Security Alert</span>
+              <h2 style="margin: 0 0 14px; color: #FFFFFF; font-size: 22px; font-weight: 700; line-height: 1.3;">MFA Method Removed</h2>
+              <p style="margin: 0 0 22px; color: #C8C5BE; font-size: 15px; line-height: 1.7;">A multi-factor authentication method was removed from your ZDC account:</p>
+              <div style="background-color: #222222; border: 1px solid #2E2E2E; border-radius: 10px; padding: 14px 16px; margin-bottom: 22px;">
+                <p style="margin: 0 0 6px; color: #8E8E8E; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px;">Removed Factor</p>
+                <p style="margin: 0 0 12px; color: #FFFFFF; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 14px; font-weight: 600;">{{ .FactorType }}</p>
+                <p style="margin: 0 0 6px; color: #8E8E8E; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px;">Account</p>
+                <p style="margin: 0; color: #EFECE6; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 13px;">{{ .Email }}</p>
+              </div>
+              <div style="background-color: #121212; border-left: 3px solid #EFECE6; border-radius: 8px; padding: 14px 16px;">
+                <p style="margin: 0; color: #C8C5BE; font-size: 13px; line-height: 1.6;">If you did not remove this MFA method, reset your password immediately and contact ZDC support.</p>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="background-color: #121212; padding: 24px 28px; border-top: 1px solid #2E2E2E;">
+              <p style="margin: 0 0 6px; color: #8E8E8E; font-size: 12px;">This is an automated security notification from ZDC.</p>
+              <p style="margin: 0 0 8px; color: #5A5A5A; font-size: 11px;">&copy; 2026 ZDC — Zagazig Digital Community. All rights reserved.</p>
+              <p style="margin: 0; color: #8E8E8E; font-size: 11px;">Developed by <a href="https://ahmed-attia-portfolio-git-main-ahm3d0xs-projects.vercel.app/" target="_blank" style="color: #EFECE6; text-decoration: none; border-bottom: 1px solid #5A5A5A;">Ahmed M Attia</a></p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+```
