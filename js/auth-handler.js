@@ -2,6 +2,7 @@ import { AuthService, supabase } from './supabase-config.js';
 
 function translateAuthError(error) {
     const msg = (error.message || error.error_description || error).toString();
+    const msgLower = msg.toLowerCase();
 
     if (msg.includes("Invalid login credentials")) return "Invalid email address or password.";
     if (msg.includes("Email not confirmed")) return "email_not_confirmed";
@@ -10,6 +11,10 @@ function translateAuthError(error) {
     if (msg.includes("Password should be at least")) return "Password must be at least 6 characters long.";
     if (msg.includes("invalid email")) return "Please enter a valid email address.";
     if (msg.includes("anonymous_provider_disabled")) return "Sign-in is currently unavailable.";
+
+    if (msgLower.includes("error sending confirmation email") || msgLower.includes("error sending recovery email") || msgLower.includes("error sending magic link")) {
+        return "Could not send confirmation email (Supabase SMTP / built-in email limit reached). Wait a few minutes or ask the admin to configure Custom SMTP or disable 'Confirm email' in Supabase Auth -> Providers -> Email.";
+    }
 
     if (msg.includes("security purposes") || msg.includes("rate limit")) {
         const secondsMatch = msg.match(/after\s+(\d+)\s+seconds/);
@@ -38,9 +43,27 @@ export async function registerUser(email, password, personalInfo, academicInfo) 
         const result = await AuthService.signUp(email, password, metaData);
         if (!result.success) throw new Error(result.error);
 
+        const hasSession = Boolean(result.data?.session);
+        if (hasSession && result.data?.user) {
+            await supabase.from('profiles').upsert({
+                id: result.data.user.id,
+                email: result.data.user.email || email,
+                full_name: metaData.full_name,
+                avatar_url: metaData.avatar_url,
+                role: 'student',
+                university: metaData.university,
+                faculty: metaData.faculty,
+                department: metaData.department,
+                governorate: metaData.governorate,
+                academic_year: metaData.academic_year,
+                track: metaData.track
+            });
+        }
+
         return {
             user: result.data.user,
-            verificationRequired: true
+            session: result.data.session || null,
+            verificationRequired: !hasSession
         };
     } catch (error) {
         throw new Error(translateAuthError(error));

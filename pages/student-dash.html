@@ -114,6 +114,9 @@
             <button onclick="switchTab('roadmap')" id="btn-roadmap" class="nav-btn w-full flex items-center gap-2.5 md:gap-3 px-3 py-2 md:p-3 rounded-xl text-gray-400 hover:bg-white/5 transition-all text-xs sm:text-sm md:text-base">
                 <i class="fas fa-sitemap w-4 md:w-auto text-center"></i> <span>Learning Roadmap</span>
             </button>
+            <button onclick="switchTab('projects')" id="btn-projects" class="nav-btn w-full flex items-center gap-2.5 md:gap-3 px-3 py-2 md:p-3 rounded-xl text-gray-400 hover:bg-white/5 transition-all text-xs sm:text-sm md:text-base">
+                <i class="fas fa-folder-open w-4 md:w-auto text-center"></i> <span>My Projects</span>
+            </button>
             <button onclick="switchTab('squad')" id="btn-squad" class="nav-btn w-full flex items-center gap-2.5 md:gap-3 px-3 py-2 md:p-3 rounded-xl text-gray-400 hover:bg-white/5 transition-all text-xs sm:text-sm md:text-base">
                 <i class="fas fa-users-cog w-4 md:w-auto text-center"></i> <span>My Squad</span>
             </button>
@@ -182,12 +185,12 @@
                 
                 <!-- Stats Pill -->
                 <div class="flex items-center bg-black/40 border border-white/10 rounded-xl px-2 py-1 sm:px-2.5 sm:py-1.5 gap-1.5 sm:gap-2 md:bg-transparent md:border-0 md:p-0 md:gap-3 shrink-0">
-                    <div class="zdc-xp-pill flex items-center gap-1 sm:gap-1.5 md:gap-2.5 md:bg-black/30 md:px-3 md:py-2 md:rounded-xl md:border md:border-white/5 whitespace-nowrap shrink-0" title="Team Points">
+                    <div class="zdc-xp-pill flex items-center gap-1 sm:gap-1.5 md:gap-2.5 md:bg-black/30 md:px-3 md:py-2 md:rounded-xl md:border md:border-white/5 whitespace-nowrap shrink-0" title="Squad Average Points (XP)">
                         <div class="w-4 h-4 sm:w-5 sm:h-5 md:w-7 md:h-7 rounded-full bg-yellow-500/15 flex items-center justify-center text-yellow-500 shrink-0">
                             <i class="fas fa-trophy text-[8px] sm:text-[10px] md:text-xs"></i>
                         </div>
                         <div>
-                            <p class="text-[9px] text-gray-500 uppercase tracking-widest hidden md:block">Team XP</p>
+                            <p class="text-[9px] text-gray-500 uppercase tracking-widest hidden md:block">Team Avg XP</p>
                             <p id="stat-team-score" class="font-bold text-white font-mono text-[11px] sm:text-xs md:text-sm leading-none">0</p>
                         </div>
                     </div>
@@ -263,20 +266,18 @@
 
         <section id="overview" class="tab-content active space-y-4 sm:space-y-6">
             <div id="week-header-info"></div>
+            <div id="overview-projects-callout" class="hidden"></div>
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6 h-auto lg:h-[520px]">
                 <div class="lg:col-span-2 bg-b-surface p-4 sm:p-6 rounded-2xl border border-white/10 flex flex-col h-auto min-h-[360px] lg:h-full shadow-lg">
-                    <div class="flex items-center justify-between mb-4 shrink-0 border-b border-white/5 pb-3">
-                        <h3 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
-                            <span class="w-2 h-7 bg-b-primary rounded-full"></span>
-                            Assigned Tasks
+                    <div id="overview-tasks-header" class="flex items-center justify-between gap-3 mb-3 shrink-0 border-b border-white/5 pb-3">
+                        <h3 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2 min-w-0">
+                            <span class="w-2 h-6 bg-b-primary rounded-full shrink-0"></span>
+                            <span class="truncate">Assigned Tasks</span>
                         </h3>
-                        <div class="flex gap-1.5 flex-wrap">
-                            <span class="text-[10px] text-gray-400 bg-white/5 px-2 py-0.5 rounded-lg border border-white/5"><i class="fas fa-circle text-b-primary text-[8px] mr-1"></i>Video</span>
-                            <span class="text-[10px] text-gray-400 bg-white/5 px-2 py-0.5 rounded-lg border border-white/5"><i class="fas fa-circle text-yellow-500 text-[8px] mr-1"></i>Quiz</span>
-                            <span class="text-[10px] text-gray-400 bg-white/5 px-2 py-0.5 rounded-lg border border-white/5"><i class="fas fa-circle text-purple-500 text-[8px] mr-1"></i>Project</span>
-                        </div>
+                        <div id="overview-tasks-progress" class="shrink-0"></div>
                     </div>
+                    <div id="overview-tasks-toolbar" class="mb-3 shrink-0 empty:hidden"></div>
                     <div id="overview-container" class="space-y-3 flex-1 overflow-y-auto custom-scroll pr-1">
                         <div class="text-center py-10"><i class="fas fa-spinner fa-spin text-b-primary text-2xl"></i></div>
                     </div>
@@ -322,6 +323,11 @@
                 </div>
             </div>
         </section>
+
+        <section id="projects" class="tab-content hidden space-y-6">
+            <div id="projects-workspace-root"></div>
+        </section>
+
 <section id="squad" class="tab-content hidden space-y-6">
     
     <div id="has-team-view" class="hidden space-y-4 sm:space-y-6">
@@ -504,7 +510,7 @@
                     <div class="grid grid-cols-3 gap-3 md:gap-4">
                         <div class="bg-black/40 border border-white/5 rounded-2xl p-4 text-center hover:bg-white/5 hover:border-b-primary/30 transition-all">
                             <div class="w-10 h-10 mx-auto bg-b-primary/20 text-b-primary rounded-full flex items-center justify-center mb-2"><i class="fas fa-star text-lg"></i></div>
-                            <p class="text-[10px] md:text-xs text-gray-500 uppercase tracking-widest">Total XP</p>
+                            <p class="text-[10px] md:text-xs text-gray-500 uppercase tracking-widest">Avg Squad XP</p>
                             <p id="tdm-points" class="font-black text-xl md:text-2xl text-white font-mono mt-1">0</p>
                         </div>
                         <div class="bg-black/40 border border-white/5 rounded-2xl p-4 text-center hover:bg-white/5 hover:border-yellow-500/30 transition-all">
@@ -1642,6 +1648,9 @@
 
         if (id === 'overview' && typeof window.renderOverview === 'function') {
             window.renderOverview();
+        }
+        if (id === 'projects' && window.zdcProjects?.refresh) {
+            window.zdcProjects.refresh();
         }
         if (id === 'roadmap') {
             window._roadmapHasAutoFitted = false;

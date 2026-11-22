@@ -1,5 +1,6 @@
 import { supabase, shouldSuppressFetchError, formatErrorMessage } from './supabase-config.js';
 import { TEAM_RANKS_DATA } from './team-badges-data.js';
+import { buildTeamMemberStatsMap, enrichTeamWithAverageMetrics, getTeamRankObject } from './team-scoring-core.js';
 
 const getTeamBadgeUrl = (level) => new URL(`../assets/team-badge/lv${level}.png?v=zdc3`, import.meta.url).href;
 const FALLBACK_ICON_URL = new URL('../assets/icons/zdc-icon-192.png', import.meta.url).href;
@@ -58,26 +59,24 @@ export async function initTeamBadgesSystem() {
             return;
         }
 
-        // 3. جلب نقاط الفريق من جدول Teams
-        const { data: teamData, error: teamError } = await supabase.from('teams').select('total_score, name').eq('id', profile.team_id).single();
+        // 3. Fetch team score & team member XPs to compute Average Squad Score
+        const [{ data: teamData, error: teamError }, { data: memberProfiles }] = await Promise.all([
+            supabase.from('teams').select('*').eq('id', profile.team_id).single(),
+            supabase.from('profiles').select('id, team_id, total_xp').eq('team_id', profile.team_id)
+        ]);
         if (teamError) throw teamError;
 
-        const currentPoints = teamData?.total_score || 0;
-        const teamName = teamData?.name || "Your Squad";
+        const statsMap = buildTeamMemberStatsMap(memberProfiles || []);
+        const enrichedTeam = enrichTeamWithAverageMetrics(teamData, statsMap);
 
-        let currentRankIndex = 0;
-        for (let i = 0; i < TEAM_RANKS_DATA.length; i++) {
-            if (currentPoints >= TEAM_RANKS_DATA[i].points_required) {
-                currentRankIndex = i;
-            } else {
-                break;
-            }
-        }
+        const currentPoints = enrichedTeam?.average_score || 0;
+        const teamName = enrichedTeam?.name || "Your Squad";
 
-        const currentRank = TEAM_RANKS_DATA[currentRankIndex];
+        const currentRank = getTeamRankObject(currentPoints, TEAM_RANKS_DATA);
+        const currentRankIndex = Math.max(0, TEAM_RANKS_DATA.findIndex(r => r.key === currentRank.key));
         const nextRank = TEAM_RANKS_DATA[currentRankIndex + 1] || null;
 
-        renderTeamCinematicPage(container, currentRank, nextRank, currentPoints, teamName);
+        renderTeamCinematicPage(container, currentRank, nextRank, currentPoints, teamName, enrichedTeam);
         initTeamVisualEffects();
 
     } catch (error) {
@@ -113,7 +112,7 @@ function renderNoTeamState(container) {
 // ==========================================
 // 4. RENDER TEAM PAGE (HERO + GRID)
 // ==========================================
-export function renderTeamCinematicPage(container, currentRank, nextRank, points, teamName) {
+export function renderTeamCinematicPage(container, currentRank, nextRank, points, teamName, teamMeta = null) {
     let progressPercent = 100;
     let pointsNeeded = 0;
     
@@ -123,6 +122,11 @@ export function renderTeamCinematicPage(container, currentRank, nextRank, points
         progressPercent = Math.min(100, Math.max(0, (gained / range) * 100));
         pointsNeeded = nextRank.points_required - points;
     }
+
+    const totalScore = teamMeta?.total_score ?? points;
+    const contributorCount = teamMeta?.contributor_count ?? 0;
+    const memberCount = teamMeta?.member_count ?? 0;
+    const maxMembers = teamMeta?.max_members ?? 5;
 
     const currentImgUrl = getTeamBadgeUrl(currentRank.level);
     const unlockedCount = TEAM_RANKS_DATA.filter((r) => points >= r.points_required).length;
@@ -142,7 +146,7 @@ export function renderTeamCinematicPage(container, currentRank, nextRank, points
 
         return `
             <button type="button" onclick="window.openTeamBadgeModal('${rank.key}', ${points})"
-                 aria-label="${rank.title} — Squad Tier ${rank.level} (${isUnlocked ? 'Unlocked' : 'Locked'}, ${rank.points_required.toLocaleString()} XP)"
+                 aria-label="${rank.title} — Squad Tier ${rank.level} (${isUnlocked ? 'Unlocked' : 'Locked'}, ${rank.points_required.toLocaleString()} Avg XP)"
                  class="relative w-full text-center p-5 rounded-2xl border cursor-pointer transition-all duration-300 transform hover:-translate-y-1.5 hover:border-b-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-b-primary group overflow-hidden"
                  style="${stateStyle}">
                  
@@ -160,7 +164,7 @@ export function renderTeamCinematicPage(container, currentRank, nextRank, points
                 <div class="text-center">
                     <span class="inline-block text-xs font-mono tabular-nums px-3 py-1 rounded-lg border" 
                           style="background: ${isUnlocked ? hexColor + '16' : '#1A1A1A'}; color: ${isUnlocked ? hexColor : '#8E8E8E'}; border-color: ${isUnlocked ? hexColor + '40' : '#2E2E2E'}">
-                        ${rank.points_required.toLocaleString()} XP
+                        ${rank.points_required.toLocaleString()} Avg XP
                     </span>
                 </div>
 
@@ -176,7 +180,7 @@ export function renderTeamCinematicPage(container, currentRank, nextRank, points
         <header class="flex justify-between items-center mb-8">
             <div>
                 <h2 class="font-display text-3xl font-black text-b-primary mb-2">Squad Journey <span class="text-b-muted font-semibold">(${teamName})</span></h2>
-                <p class="text-b-muted">Track your squad progress, earn XP together, and climb the engineering leaderboard.</p>
+                <p class="text-b-muted">Ranked fairly by average XP per contributing member across your squad (${memberCount}/${maxMembers} seats).</p>
             </div>
         </header>
 
@@ -207,10 +211,11 @@ export function renderTeamCinematicPage(container, currentRank, nextRank, points
                     </div>
 
                     <div class="w-full max-w-2xl bg-b-bg/80 border border-b-border rounded-2xl p-6 relative overflow-hidden group/stats hover:border-b-primary/30 transition-all">
-                        <div class="flex justify-between items-end mb-3">
+                        <div class="flex flex-wrap justify-between items-end gap-3 mb-3">
                             <div>
-                                <span class="block text-[11px] font-mono text-b-muted uppercase tracking-[0.16em] mb-1">Squad Score</span>
-                                <span class="text-3xl font-black text-b-primary font-mono tabular-nums">${points.toLocaleString()}</span>
+                                <span class="block text-[11px] font-mono text-b-muted uppercase tracking-[0.16em] mb-1">Average Squad Score</span>
+                                <span class="text-3xl font-black text-b-primary font-mono tabular-nums">${points.toLocaleString()} Avg XP</span>
+                                <span class="block text-[11px] font-mono text-b-muted mt-1">Total: ${totalScore.toLocaleString()} XP ÷ ${contributorCount || 1} active contributor${contributorCount === 1 ? '' : 's'}</span>
                             </div>
                             <div class="text-right">
                                 <span class="block text-[11px] font-mono text-b-muted uppercase tracking-[0.16em] mb-1">Next Squad Target</span>
@@ -225,7 +230,7 @@ export function renderTeamCinematicPage(container, currentRank, nextRank, points
                         </div>
                         
                         <p class="text-xs text-b-muted mt-3 text-left font-mono tabular-nums">
-                            ${nextRank ? `<span class="text-b-primary font-bold">${pointsNeeded.toLocaleString()}</span> XP remaining for ${nextRank.title}` : 'Your squad stands at the summit of ZDC.'}
+                            ${nextRank ? `<span class="text-b-primary font-bold">${pointsNeeded.toLocaleString()}</span> Avg XP remaining for ${nextRank.title}` : 'Your squad stands at the summit of ZDC.'}
                         </p>
                     </div>
                 </div>

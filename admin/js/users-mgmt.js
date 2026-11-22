@@ -1,5 +1,13 @@
 import { supabase } from '../../js/supabase-config.js';
 import { RANKS_DATA } from '../../js/badges-data.js';
+import { TEAM_RANKS_DATA } from '../../js/team-badges-data.js';
+import {
+    buildTeamMemberStatsMap,
+    enrichTeamWithAverageMetrics,
+    compareTeamsByAverage,
+    computeTeamAverageMetrics,
+    getTeamRankObject
+} from '../../js/team-scoring-core.js';
 
 // ==========================================
 // 🚀 STATE MANAGEMENT
@@ -1246,13 +1254,23 @@ async function renderTabTeam() {
         const leaderObj = members ? members.find(m => m.id === team.leader_id) : null;
         const leaderName = leaderObj ? leaderObj.full_name : 'Unspecified';
 
+        // Compute team average metrics & rank
+        const teamMembersList = members || [];
+        const metrics = computeTeamAverageMetrics({
+            totalScore: team.total_score || 0,
+            memberCount: teamMembersList.length,
+            memberXps: teamMembersList.map(m => m.total_xp || 0),
+            maxMembers: team.max_members
+        });
+        const teamRankObj = getTeamRankObject(metrics.averageScore, TEAM_RANKS_DATA);
+
         // Set UI
         teamName.innerText = team.name;
         teamLogo.src = resolveImageUrl(team.logo_url, 'team');
         teamLeader.innerText = leaderName;
-        teamCount.innerText = members ? members.length : 0;
-        teamXp.innerText = `${(team.total_score || 0).toLocaleString()} XP`;
-        teamRankEl.innerText = team.total_score >= 10000 ? 'Platinum 🏆' : team.total_score >= 5000 ? 'Gold 🥇' : 'Silver 🥈';
+        teamCount.innerText = `${metrics.memberCount} / ${metrics.maxMembers}`;
+        teamXp.innerText = `${metrics.averageScore.toLocaleString()} Avg XP (Total: ${metrics.totalScore.toLocaleString()} XP)`;
+        teamRankEl.innerText = `${teamRankObj.title} (Lv.${teamRankObj.level})`;
 
         // Render team members
         if (!members || members.length <= 1) {
@@ -1489,8 +1507,11 @@ async function renderTabLeaderPerformance() {
         meetingsCount.innerText = posts.filter(p => p.type === 'meeting').length;
         warningsCount.innerText = posts.filter(p => p.type === 'warning').length;
 
-        // Team rank index
-        const sortedTeams = [...globalTeams].sort((a, b) => (b.total_score || 0) - (a.total_score || 0));
+        // Team rank index (by Average XP)
+        const memberStatsMap = buildTeamMemberStatsMap(allUsers);
+        const sortedTeams = [...globalTeams]
+            .map(t => enrichTeamWithAverageMetrics(t, memberStatsMap))
+            .sort(compareTeamsByAverage);
         const rankIdx = sortedTeams.findIndex(t => t.id === leaderTeam.id) + 1;
         teamRankIndex.innerText = rankIdx > 0 ? `#${rankIdx}` : '--';
 

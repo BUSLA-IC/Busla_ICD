@@ -573,14 +573,14 @@
                 <div class="bg-b-surface border border-white/10 rounded-xl sm:rounded-2xl p-3 sm:p-5 md:p-6 shadow-xl flex flex-col h-[340px] sm:h-[400px]">
                     <div class="shrink-0 mb-3 sm:mb-4 border-b border-white/5 pb-2.5 sm:pb-3">
                         <h3 class="text-sm sm:text-base font-bold text-purple-400"><i class="fas fa-users-gear mr-1"></i> Top Active Teams</h3>
-                        <p class="text-[10px] text-gray-400">Leading teams in XP and completion rate</p>
+                        <p class="text-[10px] text-gray-400">Leading teams ranked by average member XP</p>
                     </div>
                     <div class="flex-1 overflow-y-auto custom-scroll pr-1">
                         <table class="w-full text-left text-xs">
                             <thead class="text-gray-400 border-b border-white/5 text-[10px] uppercase">
                                 <tr>
                                     <th class="pb-2 text-left">Team Name</th>
-                                    <th class="pb-2 text-center">XP</th>
+                                    <th class="pb-2 text-center">Avg XP</th>
                                     <th class="pb-2 text-center">Members</th>
                                     <th class="pb-2 text-center">Completion</th>
                                 </tr>
@@ -1328,32 +1328,36 @@
                     </div>
 
                     <!-- Search and Filters row -->
-                    <div class="flex flex-col lg:flex-row gap-2.5 sm:gap-4 justify-between items-stretch lg:items-center bg-b-surface p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-white/5">
-                        <div class="flex items-center gap-2 w-full lg:w-80">
+                    <div class="flex flex-col xl:flex-row gap-2.5 sm:gap-3 justify-between items-stretch xl:items-center bg-b-surface p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border border-white/5">
+                        <div class="flex items-center gap-2 w-full xl:flex-1 xl:max-w-[260px]">
                             <div class="relative flex-1">
-                                <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs sm:text-sm"></i>
-                                <input type="text" id="teams-search" oninput="window.filterTeams()" placeholder="Search by team name, leader, or ID..." class="w-full bg-black/50 border border-white/10 rounded-xl pl-9 pr-3 py-2 text-xs sm:text-sm text-white focus:border-teal-500 outline-none transition-all">
+                                <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                                <input type="text" id="teams-search" oninput="window.filterTeams()" placeholder="Search team, leader, or ID..." class="w-full bg-black/50 border border-white/10 rounded-xl pl-8 pr-3 py-2 text-xs text-white focus:border-teal-500 outline-none transition-all">
                             </div>
-                            <button onclick="window.fetchTeams()" class="lg:hidden bg-white/5 hover:bg-white/10 border border-white/10 text-white p-2 rounded-xl transition-all shrink-0" title="Refresh Data">
+                            <button onclick="window.fetchTeams()" class="xl:hidden bg-white/5 hover:bg-white/10 border border-white/10 text-white p-2 rounded-xl transition-all shrink-0" title="Refresh Data">
                                 <i class="fas fa-sync-alt text-xs"></i>
                             </button>
                         </div>
-                        <div class="grid grid-cols-3 sm:flex sm:flex-wrap gap-1.5 sm:gap-3 w-full lg:w-auto">
-                            <select id="teams-uni-filter" onchange="window.filterTeams()" class="bg-black/50 border border-white/10 rounded-xl px-2 sm:px-4 py-2 sm:py-2.5 text-[11px] sm:text-sm text-white focus:border-teal-500 outline-none transition-all w-full sm:w-auto">
+                        <div class="grid grid-cols-3 sm:flex sm:flex-wrap xl:flex-nowrap items-center gap-1.5 sm:gap-2 w-full xl:w-auto">
+                            <select id="teams-uni-filter" onchange="window.filterTeams()" class="bg-black/50 border border-white/10 rounded-xl px-2 sm:px-3 py-2 text-[11px] sm:text-xs text-white focus:border-teal-500 outline-none transition-all w-full sm:w-auto">
                                 <option value="all">All Universities</option>
                             </select>
-                            <select id="teams-track-filter" onchange="window.filterTeams()" class="bg-black/50 border border-white/10 rounded-xl px-2 sm:px-4 py-2 sm:py-2.5 text-[11px] sm:text-sm text-white focus:border-teal-500 outline-none transition-all w-full sm:w-auto">
+                            <select id="teams-track-filter" onchange="window.filterTeams()" class="bg-black/50 border border-white/10 rounded-xl px-2 sm:px-3 py-2 text-[11px] sm:text-xs text-white focus:border-teal-500 outline-none transition-all w-full sm:w-auto">
                                 <option value="all">All Tracks</option>
                             </select>
-                            <select id="teams-status-filter" onchange="window.filterTeams()" class="bg-black/50 border border-white/10 rounded-xl px-2 sm:px-4 py-2 sm:py-2.5 text-[11px] sm:text-sm text-white focus:border-teal-500 outline-none transition-all w-full sm:w-auto">
+                            <select id="teams-status-filter" onchange="window.filterTeams()" class="bg-black/50 border border-white/10 rounded-xl px-2 sm:px-3 py-2 text-[11px] sm:text-xs text-white focus:border-teal-500 outline-none transition-all w-full sm:w-auto">
                                 <option value="all">All Statuses</option>
                                 <option value="active">🟢 Active</option>
                                 <option value="frozen">🔴 Frozen</option>
                             </select>
-                            <button onclick="window.fetchTeams()" class="hidden lg:block bg-white/5 hover:bg-white/10 border border-white/10 text-white px-4 py-2.5 rounded-xl transition-all shrink-0" title="Refresh Data">
+                            <button onclick="window.fetchTeams()" class="hidden xl:flex items-center justify-center bg-white/5 hover:bg-white/10 border border-white/10 text-white px-3 py-2 rounded-xl transition-all shrink-0 text-xs" title="Refresh Data">
                                 <i class="fas fa-sync-alt"></i>
                             </button>
-                            <button onclick="window.exportTeamsToCSV()" data-perm="reports:export:excel,dashboard:export,manage_reports" class="bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl transition-all shrink-0 flex items-center gap-1.5 font-bold text-xs sm:text-sm" title="Export Teams Data (Excel)">
+                            <button onclick="window.openBulkCapacityModal()" data-perm="teams:edit,manage_requests" class="bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/30 text-teal-400 px-2.5 sm:px-3 py-2 rounded-xl transition-all shrink-0 flex items-center justify-center gap-1.5 font-bold text-xs whitespace-nowrap" title="Set Max Capacity for Teams">
+                                <i class="fas fa-users-cog"></i>
+                                <span class="hidden sm:inline">Set Capacity</span>
+                            </button>
+                            <button onclick="window.exportTeamsToCSV()" data-perm="reports:export:excel,dashboard:export,manage_reports" class="bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 px-2.5 sm:px-3 py-2 rounded-xl transition-all shrink-0 flex items-center justify-center gap-1.5 font-bold text-xs whitespace-nowrap" title="Export Teams Data (Excel)">
                                 <i class="fas fa-file-excel"></i>
                                 <span class="hidden sm:inline">Export</span>
                             </button>
@@ -1368,20 +1372,20 @@
                     <!-- Teams Table (Desktop) -->
                     <div class="hidden md:block bg-b-surface border border-white/10 rounded-2xl overflow-hidden shadow-xl">
                         <div class="overflow-x-auto">
-                            <table class="w-full text-left text-sm min-w-[1000px]">
-                                <thead class="bg-black/60 text-gray-400 border-b border-white/10 text-xs uppercase tracking-wider select-none">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-black/60 text-gray-400 border-b border-white/10 text-[10px] uppercase tracking-wider select-none">
                                     <tr>
-                                        <th class="p-4 font-bold">Team Logo &amp; Name</th>
-                                        <th class="p-4 font-bold text-center">Leader</th>
-                                        <th class="p-4 font-bold text-center">University</th>
-                                        <th class="p-4 font-bold text-center">Members</th>
-                                        <th class="p-4 font-bold text-center">Rank</th>
-                                        <th class="p-4 font-bold text-center">Points</th>
-                                        <th class="p-4 font-bold text-center">Courses</th>
-                                        <th class="p-4 font-bold text-center">Tasks</th>
-                                        <th class="p-4 font-bold text-center">Created At</th>
-                                        <th class="p-4 font-bold text-center">Status</th>
-                                        <th class="p-4 font-bold text-right">Actions</th>
+                                        <th class="px-2.5 py-3 font-bold">Team</th>
+                                        <th class="px-2 py-3 font-bold text-center">Leader</th>
+                                        <th class="px-2 py-3 font-bold text-center">University</th>
+                                        <th class="px-2 py-3 font-bold text-center whitespace-nowrap">Cap</th>
+                                        <th class="px-2 py-3 font-bold text-center">Track</th>
+                                        <th class="px-2 py-3 font-bold text-center whitespace-nowrap">Avg XP</th>
+                                        <th class="px-2 py-3 font-bold text-center">Courses</th>
+                                        <th class="px-2 py-3 font-bold text-center">Tasks</th>
+                                        <th class="px-2 py-3 font-bold text-center whitespace-nowrap">Created</th>
+                                        <th class="px-2 py-3 font-bold text-center">Status</th>
+                                        <th class="px-2.5 py-3 font-bold text-right">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody id="teams-table-body" class="divide-y divide-white/5">
@@ -4226,6 +4230,11 @@
                         <input type="hidden" id="modal-current-team-req-id">
                         
                         <div>
+                            <label class="block text-xs font-bold text-gray-400 mb-2">Initial Team Capacity (Max Members — Default: 5)</label>
+                            <input type="number" id="modal-team-req-max-members" min="1" value="5" class="w-full sm:w-48 bg-black border border-white/10 rounded-xl px-4 py-2 text-sm text-white font-mono focus:border-teal-500 outline-none">
+                        </div>
+
+                        <div>
                             <label class="block text-xs font-bold text-gray-400 mb-2">Admin Notes / Rejection Reason (Required on rejection) *</label>
                             <textarea id="modal-team-req-notes" rows="3" placeholder="Write guidelines or approval/rejection reasons that will be sent to the leader..." class="w-full bg-black border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:border-teal-500 outline-none resize-none"></textarea>
                         </div>
@@ -5110,7 +5119,7 @@
                                     <span id="td-info-members" class="font-bold text-white text-sm">--</span>
                                 </div>
                                 <div>
-                                    <span class="text-gray-400 block">Total Points</span>
+                                    <span class="text-gray-400 block">Avg Points (XP)</span>
                                     <span id="td-info-score" class="font-bold text-yellow-500 text-sm">--</span>
                                 </div>
                             </div>
@@ -5223,8 +5232,8 @@
                             <span id="td-stat-rank" class="text-2xl font-black text-white mt-1">--</span>
                         </div>
                         <div class="bg-white/5 border border-white/5 p-4 rounded-xl text-center">
-                            <span class="text-xs text-gray-400 block">Total Team Points</span>
-                            <span id="td-stat-points" class="text-2xl font-black text-yellow-500 mt-1">0 XP</span>
+                            <span class="text-xs text-gray-400 block">Avg Team Points</span>
+                            <span id="td-stat-points" class="text-xl font-black text-yellow-500 mt-1 block">0 Avg XP</span>
                         </div>
                         <div class="bg-white/5 border border-white/5 p-4 rounded-xl text-center">
                             <span class="text-xs text-gray-400 block">Avg. Member Progress</span>
@@ -5308,9 +5317,43 @@
                     <!-- Populated in JS -->
                 </select>
             </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-400 mb-1">Team Capacity (Max Members — Default: 5) *</label>
+                <input type="number" id="edit-team-max-members" min="1" value="5" required class="w-full bg-black border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white font-mono focus:border-b-primary outline-none">
+                <p class="text-[11px] text-gray-500 mt-1">Default is 5 members. Raise or adjust to any count; team rankings use Average XP per contributing member.</p>
+            </div>
             <div class="pt-4 border-t border-white/10 flex gap-3">
                 <button type="button" onclick="document.getElementById('edit-team-modal').classList.add('hidden')" class="flex-1 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold transition-all text-sm">Cancel</button>
                 <button type="submit" class="flex-1 py-2.5 rounded-xl bg-b-primary hover:bg-teal-600 text-white font-bold transition-all text-sm">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 🌌 Bulk Set Teams Capacity Modal -->
+<div id="bulk-capacity-modal" class="fixed inset-0 z-[700] hidden bg-black/90 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity dir-ltr">
+    <div class="bg-b-surface border border-white/10 rounded-2xl w-full max-w-md shadow-2xl flex flex-col overflow-hidden">
+        <div class="p-5 border-b border-white/10 bg-white/5 flex justify-between items-center">
+            <h3 class="text-base font-bold text-white flex items-center gap-2"><i class="fas fa-users-cog text-teal-400"></i> Set Teams Capacity</h3>
+            <button onclick="document.getElementById('bulk-capacity-modal').classList.add('hidden')" class="text-gray-400 hover:text-red-400 w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center"><i class="fas fa-times"></i></button>
+        </div>
+        <form id="bulk-capacity-form" class="p-6 space-y-4" onsubmit="window.submitBulkTeamsCapacity(event)">
+            <div>
+                <label class="block text-xs font-bold text-gray-400 mb-1">Apply To</label>
+                <select id="bulk-capacity-scope" class="w-full bg-black border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white focus:border-b-primary outline-none cursor-pointer">
+                    <option value="all">All Registered Teams</option>
+                    <option value="filtered">Currently Filtered Teams Only</option>
+                    <option value="default_only">Teams Still at Default (5)</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-400 mb-1">New Max Members Capacity *</label>
+                <input type="number" id="bulk-capacity-value" min="1" value="5" required class="w-full bg-black border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white font-mono focus:border-b-primary outline-none">
+                <p class="text-[11px] text-gray-500 mt-1">Teams remain fairly ranked by Average XP regardless of squad size.</p>
+            </div>
+            <div class="pt-4 border-t border-white/10 flex gap-3">
+                <button type="button" onclick="document.getElementById('bulk-capacity-modal').classList.add('hidden')" class="flex-1 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold transition-all text-sm">Cancel</button>
+                <button type="submit" class="flex-1 py-2.5 rounded-xl bg-b-primary hover:bg-teal-600 text-white font-bold transition-all text-sm">Apply Capacity</button>
             </div>
         </form>
     </div>
@@ -5323,9 +5366,21 @@
             <h3 class="text-base font-bold text-white flex items-center gap-2"><i class="fas fa-users-cog text-teal-400"></i> Manage Team Members</h3>
             <button onclick="document.getElementById('manage-members-modal').classList.add('hidden')" class="text-gray-400 hover:text-red-400 w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center"><i class="fas fa-times"></i></button>
         </div>
-        <div class="p-6 space-y-6">
+        <div class="p-6 space-y-5">
             <input type="hidden" id="mm-team-id">
             
+            <!-- Squad Capacity Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-black/40 border border-white/10 rounded-xl px-4 py-3">
+                <div>
+                    <span class="block text-[11px] font-bold text-gray-400 uppercase tracking-wider">Squad Capacity</span>
+                    <span id="mm-capacity-badge" class="text-xs font-mono font-bold text-teal-400">0 / 5 seats</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input type="number" id="mm-max-members-input" min="1" value="5" class="w-20 bg-black border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:border-b-primary outline-none text-center">
+                    <button type="button" onclick="window.updateTeamCapacityFromModal()" class="px-3 py-1.5 bg-teal-500/15 hover:bg-teal-500 text-teal-300 hover:text-white border border-teal-500/30 rounded-lg text-xs font-bold transition-all">Save Cap</button>
+                </div>
+            </div>
+
             <!-- Change Leader Section -->
             <div class="space-y-2 border-b border-white/5 pb-4">
                 <label class="block text-xs font-bold text-gray-400">Current Team Leader</label>

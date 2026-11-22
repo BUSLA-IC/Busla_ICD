@@ -117,6 +117,9 @@
             <button onclick="switchTab('assignments')" id="btn-assignments" class="nav-btn w-full flex items-center gap-2.5 md:gap-3 px-3 py-2 md:p-3 rounded-xl text-gray-400 hover:bg-white/5 transition-all text-xs sm:text-sm md:text-base">
                 <i class="fas fa-tasks w-4 md:w-5 text-center"></i> <span>Task Assignments</span>
             </button>
+            <button onclick="switchTab('projects')" id="btn-projects" class="nav-btn w-full flex items-center gap-2.5 md:gap-3 px-3 py-2 md:p-3 rounded-xl text-gray-400 hover:bg-white/5 transition-all text-xs sm:text-sm md:text-base">
+                <i class="fas fa-folder-open w-4 md:w-5 text-center"></i> <span>Squad Projects</span>
+            </button>
             <button onclick="switchTab('squad')" id="btn-squad" class="nav-btn w-full flex items-center gap-2.5 md:gap-3 px-3 py-2 md:p-3 rounded-xl text-gray-400 hover:bg-white/5 transition-all text-xs sm:text-sm md:text-base">
                 <i class="fas fa-users-cog w-4 md:w-5 text-center"></i> <span>Squad Management</span>
             </button>
@@ -189,12 +192,12 @@
                 
                 <!-- Stats Pill -->
                 <div class="flex items-center bg-black/40 border border-white/10 rounded-xl px-2 py-1 sm:px-2.5 sm:py-1.5 gap-1.5 sm:gap-2 md:bg-transparent md:border-0 md:p-0 md:gap-3 shrink-0">
-                    <div class="zdc-xp-pill flex items-center gap-1 sm:gap-1.5 md:gap-2.5 md:bg-black/30 md:px-3 md:py-2 md:rounded-xl md:border md:border-white/5 whitespace-nowrap shrink-0" title="Team Score">
+                    <div class="zdc-xp-pill flex items-center gap-1 sm:gap-1.5 md:gap-2.5 md:bg-black/30 md:px-3 md:py-2 md:rounded-xl md:border md:border-white/5 whitespace-nowrap shrink-0" title="Squad Average Points (XP)">
                         <div class="w-4 h-4 sm:w-5 sm:h-5 md:w-7 md:h-7 rounded-full bg-yellow-500/15 flex items-center justify-center text-yellow-500 shrink-0">
                             <i class="fas fa-trophy text-[8px] sm:text-[10px] md:text-xs"></i>
                         </div>
                         <div>
-                            <p class="text-[9px] text-gray-500 uppercase tracking-widest hidden md:block">Team XP</p>
+                            <p class="text-[9px] text-gray-500 uppercase tracking-widest hidden md:block">Team Avg XP</p>
                             <p id="stat-team-score" class="font-bold text-white font-mono text-[11px] sm:text-xs md:text-sm leading-none">0</p>
                         </div>
                     </div>
@@ -272,20 +275,18 @@
 
         <section id="overview" class="tab-content active space-y-6">
             <div id="week-header-info"></div>
+            <div id="overview-projects-callout" class="hidden"></div>
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-8 h-auto lg:h-[520px]">
                 <div class="lg:col-span-2 bg-b-surface p-4 sm:p-6 rounded-2xl border border-white/10 flex flex-col h-auto min-h-[360px] lg:h-full shadow-lg">
-                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 shrink-0 border-b border-white/5 pb-3 gap-2">
-                        <h3 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
-                            <span class="w-2 h-7 bg-b-primary rounded-full"></span>
-                            Assigned Weekly Tasks
+                    <div id="overview-tasks-header" class="flex items-center justify-between gap-3 mb-3 shrink-0 border-b border-white/5 pb-3">
+                        <h3 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2 min-w-0">
+                            <span class="w-2 h-6 bg-b-primary rounded-full shrink-0"></span>
+                            <span class="truncate">Assigned Weekly Tasks</span>
                         </h3>
-                        <div class="flex gap-1.5 flex-wrap">
-                            <span class="text-[10px] text-gray-400 bg-white/5 px-2 py-0.5 rounded-lg border border-white/5"><i class="fas fa-circle text-b-primary text-[8px] mr-1"></i>Video</span>
-                            <span class="text-[10px] text-gray-400 bg-white/5 px-2 py-0.5 rounded-lg border border-white/5"><i class="fas fa-circle text-yellow-500 text-[8px] mr-1"></i>Quiz</span>
-                            <span class="text-[10px] text-gray-400 bg-white/5 px-2 py-0.5 rounded-lg border border-white/5"><i class="fas fa-circle text-purple-500 text-[8px] mr-1"></i>Project</span>
-                        </div>
+                        <div id="overview-tasks-progress" class="shrink-0"></div>
                     </div>
+                    <div id="overview-tasks-toolbar" class="mb-3 shrink-0 empty:hidden"></div>
                     <div id="overview-container" class="space-y-3 flex-1 overflow-y-auto custom-scroll pr-1">
                         <div class="text-center py-10"><i class="fas fa-spinner fa-spin text-b-primary text-2xl"></i></div>
                     </div>
@@ -373,6 +374,10 @@
             </div>
         </section>
 
+        <section id="projects" class="tab-content hidden space-y-6">
+            <div id="projects-workspace-root"></div>
+        </section>
+
         <section id="squad" class="tab-content hidden">
             <div class="p-3 sm:p-5 md:p-6 max-w-6xl mx-auto space-y-4 sm:space-y-6">
                 <!-- Squad Header Banner -->
@@ -425,7 +430,7 @@
                             <span class="text-xs text-gray-400">Members:</span>
                             <span class="text-sm font-mono font-bold text-white flex items-center gap-1">
                                 <span id="squad-count-display" class="text-b-primary font-bold">0</span>
-                                <span class="text-gray-500 text-xs">/ 5</span>
+                                <span id="squad-max-display" class="text-gray-500 text-xs">/ 5</span>
                             </span>
                         </div>
                     </div>
@@ -1779,6 +1784,9 @@
 
         if (id === 'assignments' && typeof window.renderAssignments === 'function') {
             window.renderAssignments();
+        }
+        if (id === 'projects' && window.zdcProjects?.refresh) {
+            window.zdcProjects.refresh();
         }
         if (id === 'overview' && typeof window.renderOverview === 'function') {
             window.renderOverview();

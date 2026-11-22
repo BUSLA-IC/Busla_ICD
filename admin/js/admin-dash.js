@@ -1,5 +1,10 @@
 import { supabase, markNavigating, shouldSuppressFetchError, formatErrorMessage } from '../../js/supabase-config.js';
 import { initInteractiveRoadmap } from '../../js/roadmap-interactive.js';
+import {
+    buildTeamMemberStatsMap,
+    enrichTeamWithAverageMetrics,
+    compareTeamsByAverage
+} from '../../js/team-scoring-core.js';
 
 // ==========================================
 // 🚀 1. GLOBAL STATE & CONFIGURATION
@@ -2466,25 +2471,33 @@ async function renderDashboardOverview() {
                 }
             }
 
-            // Render Top Teams Table
+            // Render Top Teams Table (ranked by Average XP)
             const topTeamsTbody = document.getElementById('dash-top-teams-tbody');
             if (topTeamsTbody) {
+                const memberStatsMap = buildTeamMemberStatsMap(allUsers);
                 const sortedTeams = allTeams
-                    .sort((a,b) => (b.total_score || 0) - (a.total_score || 0))
+                    .map(t => enrichTeamWithAverageMetrics(t, memberStatsMap))
+                    .sort(compareTeamsByAverage)
                     .slice(0, 10);
 
                 if (sortedTeams.length === 0) {
                     topTeamsTbody.innerHTML = `<tr><td colspan="4" class="p-8 text-center text-gray-500">No teams registered.</td></tr>`;
                 } else {
                     topTeamsTbody.innerHTML = sortedTeams.map(t => {
-                        const membersCount = allUsers.filter(u => u.team_id === t.id).length;
-                        const avgProgress = membersCount > 0 ? Math.min(100, Math.round((t.total_score || 0) / membersCount / 10)) : 0;
+                        const membersCount = t.member_count || 0;
+                        const maxCap = t.max_members || 5;
+                        const avgScore = t.average_score || 0;
+                        const totalScore = t.total_score || 0;
+                        const avgProgress = Math.min(100, Math.round(avgScore / 10));
 
                         return `
                             <tr class="hover:bg-white/5 border-b border-white/5 transition-colors">
                                 <td class="py-2.5 font-bold text-white text-left">${t.name}</td>
-                                <td class="py-2.5 text-center font-mono font-bold text-yellow-500">${t.total_score || 0}</td>
-                                <td class="py-2.5 text-center text-gray-300 font-mono">${membersCount} members</td>
+                                <td class="py-2.5 text-center">
+                                    <span class="font-mono font-bold text-yellow-500 block">${avgScore.toLocaleString()}</span>
+                                    <span class="text-[9px] text-gray-500 font-mono">Total: ${totalScore.toLocaleString()}</span>
+                                </td>
+                                <td class="py-2.5 text-center text-gray-300 font-mono">${membersCount} / ${maxCap}</td>
                                 <td class="py-2.5 text-center">
                                     <span class="font-mono font-bold text-teal-400">${avgProgress}%</span>
                                 </td>

@@ -89,7 +89,8 @@ export const AuthService = {
                 email,
                 password,
                 options: {
-                    data: metaData
+                    data: metaData,
+                    emailRedirectTo: `${window.location.origin}/pages/auth.html`
                 }
             })
         );

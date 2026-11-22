@@ -1,4 +1,5 @@
 import { supabase } from '../../js/supabase-config.js';
+import { DEFAULT_TEAM_MAX_MEMBERS, normalizeTeamMaxMembers } from '../../js/team-scoring-core.js';
 
 // ==========================================
 // 🚀 TEAM CREATION REQUESTS ENGINE
@@ -178,6 +179,10 @@ window.openTeamRequestDetails = (id) => {
 
     // Notes/Feedback
     document.getElementById('modal-team-req-notes').value = req.rejection_reason || '';
+    const maxCapInput = document.getElementById('modal-team-req-max-members');
+    if (maxCapInput) {
+        maxCapInput.value = normalizeTeamMaxMembers(req.expected_size, DEFAULT_TEAM_MAX_MEMBERS);
+    }
 
     // Show modal
     document.getElementById('team-request-details-modal').classList.remove('hidden');
@@ -200,19 +205,33 @@ window.updateTeamRequestStatus = async (newStatus) => {
             // Verify notes or use default approval message
             const finalNote = decisionNote || 'Congratulations, your team has been approved!';
             
-            // 1. Create team in teams table
-            const { data: newTeam, error: teamError } = await supabase
+            const maxCapInputVal = document.getElementById('modal-team-req-max-members')?.value;
+            const chosenMaxMembers = normalizeTeamMaxMembers(maxCapInputVal ?? req.expected_size, DEFAULT_TEAM_MAX_MEMBERS);
+            const basePayload = {
+                name: req.team_name,
+                logo_url: req.logo_url,
+                university: req.university,
+                governorate: req.governorate,
+                leader_id: req.requester_id,
+                specialization: req.specialization
+            };
+
+            // 1. Create team in teams table (with max_members, falling back cleanly if column is absent)
+            let { data: newTeam, error: teamError } = await supabase
                 .from('teams')
-                .insert([{
-                    name: req.team_name,
-                    logo_url: req.logo_url,
-                    university: req.university,
-                    governorate: req.governorate,
-                    leader_id: req.requester_id,
-                    specialization: req.specialization
-                }])
+                .insert([{ ...basePayload, max_members: chosenMaxMembers }])
                 .select()
                 .single();
+
+            if (teamError && teamError.message?.includes('column') && teamError.message?.includes('max_members')) {
+                const retryRes = await supabase
+                    .from('teams')
+                    .insert([basePayload])
+                    .select()
+                    .single();
+                newTeam = retryRes.data;
+                teamError = retryRes.error;
+            }
 
             if (teamError) throw teamError;
 

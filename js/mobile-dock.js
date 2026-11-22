@@ -21,6 +21,12 @@ function buildDashboardMarkup(mode, urls) {
 
     const quickItems = isLeader
         ? `
+            <button type="button" data-dash-tab-btn="projects" class="flex items-center gap-3 p-3.5 rounded-2xl bg-b-surface-card/80 hover:bg-b-surface-card border border-b-border transition-colors text-left">
+                <span class="w-9 h-9 rounded-xl bg-b-bg border border-b-border text-b-primary flex items-center justify-center shrink-0">
+                    <i class="fas fa-folder-open text-xs" aria-hidden="true"></i>
+                </span>
+                <span class="text-xs font-semibold text-white truncate">Projects</span>
+            </button>
             <button type="button" data-dash-tab-btn="roadmap" class="flex items-center gap-3 p-3.5 rounded-2xl bg-b-surface-card/80 hover:bg-b-surface-card border border-b-border transition-colors text-left">
                 <span class="w-9 h-9 rounded-xl bg-b-bg border border-b-border text-b-primary flex items-center justify-center shrink-0">
                     <i class="fas fa-sitemap text-xs" aria-hidden="true"></i>
@@ -39,14 +45,14 @@ function buildDashboardMarkup(mode, urls) {
                 </span>
                 <span class="text-xs font-semibold text-white truncate">Notices</span>
             </button>
-            <button type="button" data-dash-tab-btn="leaderboard" class="flex items-center gap-3 p-3.5 rounded-2xl bg-b-surface-card/80 hover:bg-b-surface-card border border-b-border transition-colors text-left">
-                <span class="w-9 h-9 rounded-xl bg-b-bg border border-b-border text-b-primary flex items-center justify-center shrink-0">
-                    <i class="fas fa-trophy text-xs" aria-hidden="true"></i>
-                </span>
-                <span class="text-xs font-semibold text-white truncate">Leaderboard</span>
-            </button>
         `
         : `
+            <button type="button" data-dash-tab-btn="projects" class="flex items-center gap-3 p-3.5 rounded-2xl bg-b-surface-card/80 hover:bg-b-surface-card border border-b-border transition-colors text-left">
+                <span class="w-9 h-9 rounded-xl bg-b-bg border border-b-border text-b-primary flex items-center justify-center shrink-0">
+                    <i class="fas fa-folder-open text-xs" aria-hidden="true"></i>
+                </span>
+                <span class="text-xs font-semibold text-white truncate">My Projects</span>
+            </button>
             <button type="button" data-dash-tab-btn="announcements" class="flex items-center gap-3 p-3.5 rounded-2xl bg-b-surface-card/80 hover:bg-b-surface-card border border-b-border transition-colors text-left">
                 <span class="w-9 h-9 rounded-xl bg-b-bg border border-b-border text-b-primary flex items-center justify-center shrink-0">
                     <i class="fas fa-bullhorn text-xs" aria-hidden="true"></i>
@@ -65,12 +71,6 @@ function buildDashboardMarkup(mode, urls) {
                 </span>
                 <span class="text-xs font-semibold text-white truncate">Calendar</span>
             </button>
-            <button type="button" data-dash-tab-btn="rank" class="flex items-center gap-3 p-3.5 rounded-2xl bg-b-surface-card/80 hover:bg-b-surface-card border border-b-border transition-colors text-left">
-                <span class="w-9 h-9 rounded-xl bg-b-bg border border-b-border text-b-primary flex items-center justify-center shrink-0">
-                    <i class="fas fa-medal text-xs" aria-hidden="true"></i>
-                </span>
-                <span class="text-xs font-semibold text-white truncate">Rank Journey</span>
-            </button>
         `;
 
     const menuRows = isLeader
@@ -78,6 +78,7 @@ function buildDashboardMarkup(mode, urls) {
             { id: 'overview', icon: 'fa-chart-pie', label: 'Overview' },
             { id: 'roadmap', icon: 'fa-sitemap', label: 'Learning Roadmap' },
             { id: 'assignments', icon: 'fa-tasks', label: 'Task Assignments' },
+            { id: 'projects', icon: 'fa-folder-open', label: 'Squad Projects' },
             { id: 'squad', icon: 'fa-users-cog', label: 'Squad Management' },
             { id: 'announcements', icon: 'fa-bullhorn', label: 'Announcements' },
             { id: 'grading', icon: 'fa-check-double', label: 'Grading' },
@@ -89,6 +90,7 @@ function buildDashboardMarkup(mode, urls) {
         : [
             { id: 'overview', icon: 'fa-chart-pie', label: 'Overview' },
             { id: 'roadmap', icon: 'fa-sitemap', label: 'Learning Roadmap' },
+            { id: 'projects', icon: 'fa-folder-open', label: 'My Projects' },
             { id: 'squad', icon: 'fa-users-cog', label: 'My Squad' },
             { id: 'announcements', icon: 'fa-bullhorn', label: 'Notifications' },
             { id: 'calendar', icon: 'fa-calendar-alt', label: 'Calendar' },

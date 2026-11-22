@@ -125,7 +125,7 @@
                     <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-b-hl-light to-transparent opacity-50"></div>
 
                     <div class="flex bg-black/40 p-1 rounded-xl mb-6">
-                        <button id="login-tab" class="flex-1 py-3 rounded-lg font-bold text-sm transition-all bg-gradient-to-r from-b-primary to-b-hl-light text-white shadow-lg">
+                        <button id="login-tab" class="flex-1 py-3 rounded-lg font-bold text-sm transition-all bg-gradient-to-r from-b-primary to-b-hl-light text-b-bg shadow-lg">
                             Sign In
                         </button>
                         <button id="signup-tab" class="flex-1 py-3 rounded-lg font-bold text-sm transition-all text-gray-400 hover:text-white">
@@ -157,14 +157,14 @@
                             </div>
                         </div>
 
-                        <button type="submit" id="btn-login" class="w-full py-3.5 bg-gradient-to-r from-b-primary to-b-hl-light text-white font-bold rounded-xl shadow-lg transition-transform hover:scale-[1.02] flex items-center justify-center gap-2">
+                        <button type="submit" id="btn-login" class="w-full py-3.5 bg-gradient-to-r from-b-primary to-b-hl-light text-b-bg font-bold rounded-xl shadow-lg transition-transform hover:scale-[1.02] flex items-center justify-center gap-2">
                             <span>Sign In</span>
                             <i class="fas fa-arrow-right"></i>
                         </button>
                         <div class="flex justify-center mt-2">
                             <a href="#" onclick="openForgotPasswordModal(event)" class="text-xs text-b-primary hover:text-b-neon transition-colors">Forgot your password?</a>
                         </div>
-                        <p id="login-error" class="text-red-400 text-center text-sm hidden bg-red-900/20 py-2 rounded border border-red-500/20"></p>
+                        <p id="login-error" class="text-red-400 text-center text-sm hidden bg-red-900/20 py-2.5 px-3 rounded-xl border border-red-500/20"></p>
                     </form>
 
                     <!-- Sign Up Form -->
@@ -332,10 +332,10 @@
                             </label>
                         </div>
 
-                        <button type="submit" id="btn-signup" class="w-full py-3 bg-gradient-to-r from-b-hl-light to-b-primary text-white font-bold rounded-xl shadow-lg transition-transform hover:scale-[1.02] mt-2">
+                        <button type="submit" id="btn-signup" class="w-full py-3 bg-gradient-to-r from-b-hl-light to-b-primary text-b-bg font-bold rounded-xl shadow-lg transition-transform hover:scale-[1.02] mt-2">
                             Create Account &amp; Start Journey
                         </button>
-                        <p id="signup-error" class="text-red-400 text-center text-sm hidden bg-red-900/20 py-2 rounded border border-red-500/20"></p>
+                        <p id="signup-error" class="text-red-400 text-center text-sm hidden bg-red-900/20 py-2.5 px-3 rounded-xl border border-red-500/20"></p>
                     </form>
 
                 </div>
@@ -362,7 +362,7 @@
                 <div id="reset-success" class="hidden text-green-400 text-xs font-bold bg-green-500/10 p-3 rounded-xl text-center border border-green-500/20">
                     <i class="fas fa-check-circle text-lg block mb-1"></i> Recovery link sent! Please check your inbox.
                 </div>
-                <button type="submit" id="btn-send-reset" class="w-full bg-b-primary hover:bg-teal-700 text-white font-bold py-3.5 rounded-xl shadow-lg transition-all">
+                <button type="submit" id="btn-send-reset" class="w-full bg-b-primary hover:bg-white text-b-bg font-bold py-3.5 rounded-xl shadow-lg transition-all">
                     Send Reset Link
                 </button>
             </form>
@@ -483,8 +483,8 @@
 
         function switchAuthMode(mode) {
             const isLogin = mode === 'login';
-            loginTab.className = isLogin ? "flex-1 py-3 rounded-lg font-bold text-sm transition-all bg-gradient-to-r from-b-primary to-b-hl-light text-white shadow-lg" : "flex-1 py-3 rounded-lg font-bold text-sm transition-all text-gray-400 hover:text-white";
-            signupTab.className = !isLogin ? "flex-1 py-3 rounded-lg font-bold text-sm transition-all bg-gradient-to-r from-b-primary to-b-hl-light text-white shadow-lg" : "flex-1 py-3 rounded-lg font-bold text-sm transition-all text-gray-400 hover:text-white";
+            loginTab.className = isLogin ? "flex-1 py-3 rounded-lg font-bold text-sm transition-all bg-gradient-to-r from-b-primary to-b-hl-light text-b-bg shadow-lg" : "flex-1 py-3 rounded-lg font-bold text-sm transition-all text-gray-400 hover:text-white";
+            signupTab.className = !isLogin ? "flex-1 py-3 rounded-lg font-bold text-sm transition-all bg-gradient-to-r from-b-primary to-b-hl-light text-b-bg shadow-lg" : "flex-1 py-3 rounded-lg font-bold text-sm transition-all text-gray-400 hover:text-white";
 
             if (isLogin) { loginForm.classList.remove('hidden'); signupForm.classList.add('hidden'); }
             else { signupForm.classList.remove('hidden'); loginForm.classList.add('hidden'); }
@@ -652,6 +652,8 @@
                     const emailDisplay = document.getElementById('success-email-display');
                     if (emailDisplay) emailDisplay.innerText = document.getElementById('signup-email').value;
                     document.getElementById('success-modal').classList.remove('hidden');
+                } else {
+                    window.location.href = "student-dash.html";
                 }
 
             } catch (error) {

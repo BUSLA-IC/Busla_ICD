@@ -10,6 +10,22 @@ import { RANKS_DATA } from './badges-data.js';
 import { TEAM_RANKS_DATA } from './team-badges-data.js';
 import { formatDurationString } from './time-format-core.js';
 import { initMobileDock } from './mobile-dock.js';
+import {
+    computeTeamAverageMetrics,
+    getTeamRankObject,
+    isTeamFull,
+    normalizeTeamMaxMembers
+} from './team-scoring-core.js';
+import {
+    prepareOverviewTasks,
+    buildOverviewProgressHtml,
+    buildOverviewToolbarHtml,
+    buildOverviewListHtml
+} from './overview-tasks-core.js';
+import {
+    initSquadProjects,
+    loadSquadProjectsData
+} from './squad-projects-handler.js';
 
 // ==========================================
 // 1. GLOBAL STATE & CONFIGURATION
@@ -29,6 +45,8 @@ let isInitialized = false;
 let currentViewedWeekStart = null;
 let currentViewedWeekEnd = null;
 let currentGradingSubmission = null;
+let overviewFilterState = 'all';
+let cachedPreparedOverviewTasks = null;
 
 // ==========================================
 // 2. INITIALIZATION & LIFECYCLE
@@ -90,7 +108,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 function setupEventListeners() {
     window.addEventListener('hashchange', () => {
         const hash = window.location.hash ? window.location.hash.substring(1).trim() : '';
-        const validTabs = ['overview', 'roadmap', 'assignments', 'squad', 'announcements', 'grading', 'submissions', 'calendar', 'rank', 'team-rank', 'leaderboard'];
+        const validTabs = ['overview', 'roadmap', 'assignments', 'projects', 'squad', 'announcements', 'grading', 'submissions', 'calendar', 'rank', 'team-rank', 'leaderboard'];
         if (hash && validTabs.includes(hash)) {
             window.switchTab(hash);
         }
@@ -223,13 +241,23 @@ async function initDashboard(uid) {
         
         currentTeam.weekly_tasks = tasksData ? tasksData.map(t => ({...t, task_id: t.id})) : [];
 
-        // Fetch members
+        // Fetch members with XP for average scoring
         const { data: members } = await supabase
             .from('profiles')
-            .select('id')
+            .select('id, total_xp')
             .eq('team_id', teamId);
         
-        currentTeam.members = members ? members.map(m => m.id) : [];
+        const memberRows = members || [];
+        currentTeam.members = memberRows.map(m => m.id);
+        const metrics = computeTeamAverageMetrics({
+            totalScore: currentTeam.total_score || 0,
+            memberCount: memberRows.length,
+            memberXps: memberRows.map(m => m.total_xp || 0),
+            maxMembers: currentTeam.max_members
+        });
+        currentTeam.max_members = metrics.maxMembers;
+        currentTeam.contributor_count = metrics.contributorCount;
+        currentTeam.average_score = metrics.averageScore;
 
         // Initial Render
         if (typeof renderSquadTab === 'function') renderSquadTab(currentTeam);   
@@ -257,6 +285,15 @@ async function initDashboard(uid) {
         if (typeof initNotificationsSystem === 'function') {
             initNotificationsSystem(teamId);
         }
+
+        // Initialize Squad Projects & Member Task Management
+        await initSquadProjects({
+            role: 'leader',
+            supabase,
+            team: currentTeam,
+            user: currentUser,
+            userData: currentUserData
+        });
 
         // 🔄 استرجاع آخر تبويب نشط للوحة القائد تلقائياً
         const savedTab = getRememberedLeaderTab();
@@ -434,7 +471,14 @@ function updateHeaderInfo(user, team) {
     };
 
     const userPoints = user.total_xp || user.xp_points || 0;
-    const teamPoints = (team && team.total_score) ? team.total_score : 0;
+    const teamTotalPoints = (team && team.total_score) ? team.total_score : 0;
+    const teamAveragePoints = (team && team.average_score !== undefined)
+        ? team.average_score
+        : computeTeamAverageMetrics({
+            totalScore: teamTotalPoints,
+            memberCount: (team?.members || []).length,
+            maxMembers: team?.max_members
+        }).averageScore;
 
     // Get the full rank object to extract title, level, and color
     const getRankObject = (points, dataSet) => {
@@ -450,7 +494,7 @@ function updateHeaderInfo(user, team) {
     };
 
     const userRank = getRankObject(userPoints, RANKS_DATA);
-    const teamRank = getRankObject(teamPoints, TEAM_RANKS_DATA);
+    const teamRank = getTeamRankObject(teamAveragePoints, TEAM_RANKS_DATA);
 
     safeText('header-user-badge', userRank.title);
     safeText('header-user-badge-mobile', userRank.title);
@@ -485,7 +529,11 @@ function updateHeaderInfo(user, team) {
     safeText('sidebar-team-name', teamName);
     safeText('header-user-name', userName);
     safeText('my-points', userPoints);
-    safeText('stat-team-score', teamPoints);
+    safeText('stat-team-score', teamAveragePoints);
+    const headerTeamScoreEl = document.getElementById('stat-team-score');
+    if (headerTeamScoreEl) {
+        headerTeamScoreEl.title = `Average Squad XP: ${teamAveragePoints} · Total Squad XP: ${teamTotalPoints.toLocaleString()}`;
+    }
 
     // Fetch real leader name
     const leaderNameEl = document.getElementById('sidebar-leader-name');
@@ -530,7 +578,7 @@ window.closeSidebar = function() {
 };
 
 function getRememberedLeaderTab() {
-    const validTabs = ['overview', 'roadmap', 'assignments', 'squad', 'announcements', 'grading', 'submissions', 'calendar', 'rank', 'team-rank', 'leaderboard'];
+    const validTabs = ['overview', 'roadmap', 'assignments', 'projects', 'squad', 'announcements', 'grading', 'submissions', 'calendar', 'rank', 'team-rank', 'leaderboard'];
     const hash = window.location.hash ? window.location.hash.substring(1).trim() : '';
     if (hash && validTabs.includes(hash)) return hash;
     const saved = localStorage.getItem('zdc_leader_active_tab') || localStorage.getItem('busla_leader_active_tab');
@@ -573,7 +621,10 @@ window.switchTab = function(id) {
         activeBtn.classList.remove('text-gray-400');
     }
 
+    window.dispatchEvent(new CustomEvent('zdc:tabchange', { detail: { tabId: id } }));
+
     if (id === 'overview' && typeof renderOverview === 'function') renderOverview();
+    if (id === 'projects') loadSquadProjectsData();
     if (id === 'roadmap') {
         window._roadmapHasAutoFitted = false;
         if (typeof renderRoadmapTree === 'function') renderRoadmapTree();
@@ -640,7 +691,10 @@ function renderOverview() {
     const statCourses = document.getElementById('stat-active-courses');
     const statTasks = document.getElementById('stat-active-tasks');
 
-    if (statMembers) statMembers.innerText = `${(currentTeam.members || []).length} / 5`;
+    if (statMembers) {
+        const cap = normalizeTeamMaxMembers(currentTeam.max_members);
+        statMembers.innerText = `${(currentTeam.members || []).length} / ${cap}`;
+    }
     if (statCourses) statCourses.innerText = activeIds.length;
     if (statTasks) statTasks.innerText = tasks.length;
 
@@ -747,18 +801,53 @@ function renderWeekInfo() {
 }
 
 
+function renderOverviewTaskListOnly() {
+    const container = document.getElementById('overview-container');
+    const progressEl = document.getElementById('overview-tasks-progress');
+    const toolbarEl = document.getElementById('overview-tasks-toolbar');
+    if (!container || !cachedPreparedOverviewTasks) return;
+
+    if (overviewFilterState === 'overdue' && cachedPreparedOverviewTasks.counts.overdue === 0) {
+        overviewFilterState = 'all';
+    }
+
+    if (progressEl) {
+        progressEl.innerHTML = buildOverviewProgressHtml(cachedPreparedOverviewTasks.counts);
+    }
+    if (toolbarEl) {
+        toolbarEl.innerHTML = buildOverviewToolbarHtml(cachedPreparedOverviewTasks.counts, overviewFilterState);
+    }
+
+    container.innerHTML = buildOverviewListHtml({
+        prepared: cachedPreparedOverviewTasks,
+        activeFilter: overviewFilterState,
+        allowDelete: true
+    });
+}
+
+window.setOverviewTaskFilter = (filterKey) => {
+    overviewFilterState = ['all', 'pending', 'overdue', 'completed'].includes(filterKey) ? filterKey : 'all';
+    renderOverviewTaskListOnly();
+};
+
 async function renderTeamOverview(tasks) {
     const container = document.getElementById('overview-container');
+    const progressEl = document.getElementById('overview-tasks-progress');
+    const toolbarEl = document.getElementById('overview-tasks-toolbar');
     if (!container) return;
-    
+
+    if (progressEl) progressEl.innerHTML = '';
+    if (toolbarEl) toolbarEl.innerHTML = '';
+    cachedPreparedOverviewTasks = null;
+
     // Show loading spinner
     container.innerHTML = '<div class="text-center py-10"><i class="fas fa-spinner fa-spin text-b-primary text-2xl"></i></div>';
 
     if (!tasks || tasks.length === 0) {
         container.innerHTML = `
-            <div class="text-center py-12 text-gray-600 bg-white/5 rounded-2xl border border-white/5 border-dashed">
+            <div class="text-center py-12 text-gray-500 bg-white/5 rounded-2xl border border-white/5 border-dashed">
                 <i class="fas fa-clipboard-list text-5xl mb-4 opacity-50"></i>
-                <p>No active tasks currently.</p>
+                <p class="font-semibold text-gray-300">No active tasks currently.</p>
                 <button onclick="switchTab('assignments')" class="mt-4 text-b-primary hover:text-white text-sm font-bold underline">
                     + Assign New Tasks
                 </button>
@@ -768,7 +857,7 @@ async function renderTeamOverview(tasks) {
 
     try {
         const userId = currentUser.id;
-        
+
         // Fetch leader's personal progress to determine completion status
         const [projRes, quizRes, matRes] = await Promise.all([
             supabase.from('project_submissions').select('project_id').eq('user_id', userId),
@@ -780,136 +869,28 @@ async function renderTeamOverview(tasks) {
         const passedQuizzes = new Set((quizRes.data || []).filter(q => q.passed).map(q => q.quiz_id));
         const completedMats = new Set((matRes.data || []).map(m => m.material_id));
 
-        const currentWeek = getCurrentWeekCycle(); 
-        const displayTasks = [];
-
-        // Categorize tasks into current or overdue
-        tasks.forEach(t => {
-            const taskDate = t.due_date ? new Date(t.due_date) : new Date(t.created_at || t.start_date);
-            if (isNaN(taskDate.getTime())) return;
-
-            let isCompleted = false;
-            if (t.type === 'project') isCompleted = completedProjects.has(t.content_id);
-            else if (t.type === 'quiz') isCompleted = passedQuizzes.has(t.content_id);
-            else isCompleted = completedMats.has(t.content_id);
-
-            const isCurrentWeek = t.week_id === currentWeek.id;
-            const isPastTask = taskDate < currentWeek.start && !isCurrentWeek;
-
-            if (isCurrentWeek) {
-                displayTasks.push({ ...t, isCompleted, isOverdue: false });
-            } else if (isPastTask && !isCompleted) {
-                displayTasks.push({ ...t, isCompleted, isOverdue: true });
-            }
+        const currentWeek = getCurrentWeekCycle();
+        const prepared = prepareOverviewTasks({
+            tasks,
+            completedProjects,
+            passedQuizzes,
+            completedMats,
+            currentWeek,
+            courses: allData.courses || []
         });
 
-        // Sort: Overdue first, then Active, then Completed
-        displayTasks.sort((a, b) => {
-            if (a.isOverdue && !b.isOverdue) return -1;
-            if (!a.isOverdue && b.isOverdue) return 1;
-            if (!a.isCompleted && b.isCompleted) return -1;
-            if (a.isCompleted && !b.isCompleted) return 1;
-            return new Date(b.created_at) - new Date(a.created_at);
-        });
-
-        if (displayTasks.length === 0) {
+        if (prepared.items.length === 0) {
             container.innerHTML = `
                 <div class="text-center text-gray-400 py-12 border border-dashed border-white/5 rounded-2xl bg-black/20">
-                    <i class="fas fa-check-circle text-green-500 text-4xl mb-3 opacity-80"></i>
+                    <i class="fas fa-check-circle text-b-primary text-4xl mb-3 opacity-80"></i>
                     <p class="font-bold text-lg text-white">Great Job!</p>
                     <p class="text-sm mt-1">You have completed all your tasks.</p>
                 </div>`;
             return;
         }
 
-        let html = '';
-        const overdueTasks = displayTasks.filter(t => t.isOverdue);
-        if (overdueTasks.length > 0) {
-            html += `
-                <div class="flex items-center justify-between bg-red-500/10 border border-red-500/20 rounded-xl px-4 py-2.5 mb-3">
-                    <span class="text-xs text-red-300 font-bold flex items-center gap-1.5">
-                        <i class="fas fa-exclamation-triangle text-red-400"></i>
-                        ${overdueTasks.length} overdue tasks from previous cycles
-                    </span>
-                    <button onclick="window.clearOverdueTasks()" class="text-xs bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/30 px-3 py-1 rounded-lg font-bold transition-all flex items-center gap-1.5">
-                        <i class="fas fa-trash-alt text-[10px]"></i> Clear Overdue Tasks
-                    </button>
-                </div>
-            `;
-        }
-
-        displayTasks.forEach(task => {
-            // UI configuration based on type
-            let typeConfig = { icon: 'fa-play', color: 'text-b-primary', bg: 'bg-b-primary/10', border: 'border-l-b-primary', label: 'Video' };
-            if (task.type === 'quiz') typeConfig = { icon: 'fa-clipboard-question', color: 'text-yellow-500', bg: 'bg-yellow-500/10', border: 'border-l-yellow-500', label: 'Quiz' };
-            else if (task.type === 'project') typeConfig = { icon: 'fa-code-branch', color: 'text-purple-500', bg: 'bg-purple-500/10', border: 'border-l-purple-500', label: 'Project' };
-
-            let statusBadge = '';
-            let opacityClass = 'opacity-100';
-
-            if (task.isCompleted) {
-                statusBadge = `<span class="bg-green-500/10 text-green-400 border border-green-500/20 px-2 py-0.5 rounded text-[10px] font-bold"><i class="fas fa-check"></i> Completed</span>`;
-                opacityClass = 'opacity-50 hover:opacity-100'; 
-                typeConfig.border = 'border-l-green-500/50'; 
-            } else if (task.isOverdue) {
-                statusBadge = `<span class="bg-red-500/10 text-red-400 border border-red-500/20 px-2 py-0.5 rounded text-[10px] font-bold"><i class="fas fa-exclamation-triangle"></i> Overdue</span>`;
-                typeConfig.border = 'border-l-red-500'; 
-            } else {
-                statusBadge = `<span class="bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded text-[10px] font-bold"><i class="fas fa-clock"></i> Active</span>`;
-            }
-
-            const taskId = task.id || task.task_id;
-            const hasStarted = task.stats && (task.stats.started_count > 0 || task.stats.completed_count > 0);
-
-            const hasCourse = task.course_id && String(task.course_id).trim() !== '' && task.course_id !== 'null' && task.course_id !== 'undefined';
-            const openBtn = hasCourse ? `
-                <a href="course-player.html?id=${encodeURIComponent(task.course_id)}${task.content_id && task.content_id !== 'null' && task.content_id !== 'undefined' ? `&content=${encodeURIComponent(task.content_id)}` : ''}&task_id=${encodeURIComponent(taskId)}" 
-                   onclick="event.stopPropagation();"
-                   class="w-8 h-8 rounded-full bg-white/5 hover:bg-b-primary text-gray-400 hover:text-white flex items-center justify-center transition-all"
-                   title="Open Task">
-                    <i class="fas fa-external-link-alt text-xs"></i>
-                </a>
-            ` : `
-                <button type="button"
-                   onclick="event.stopPropagation(); window.openUnifiedTaskModal('${taskId}')"
-                   class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white flex items-center justify-center transition-all"
-                   title="View Details">
-                    <i class="fas fa-eye text-xs"></i>
-                </button>
-            `;
-
-            html += `
-                <div class="bg-black/40 border border-white/5 border-l-4 ${typeConfig.border} rounded-xl p-4 flex justify-between items-center group hover:bg-white/5 transition-all shadow-sm ${opacityClass}">
-                    
-                    <div class="flex items-center gap-4 flex-1 cursor-pointer" onclick="window.openUnifiedTaskModal('${taskId}')">
-                        <div class="w-10 h-10 rounded-xl ${typeConfig.bg} ${typeConfig.color} flex items-center justify-center text-lg shadow-inner shrink-0">
-                            <i class="fas ${typeConfig.icon}"></i>
-                        </div>
-                        <div class="flex-1 min-w-0 pl-2 text-left">
-                            <h4 class="font-bold text-white text-sm line-clamp-2 leading-snug group-hover:text-b-primary transition-colors" dir="auto" title="${task.title || 'Untitled Task'}">
-                                ${task.title || "Untitled Task"}
-                            </h4>
-                            <div class="flex items-center justify-start gap-2 mt-1.5 w-full">
-                                <span class="text-[10px] text-gray-400 bg-black px-2 py-0.5 rounded border border-white/5">${typeConfig.label}</span>
-                                ${statusBadge}
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="flex items-center gap-2 shrink-0 border-l border-white/10 pl-4 ml-2">
-                        <button onclick="event.stopPropagation(); window.unassignTask('${taskId}')" 
-                                class="w-8 h-8 rounded-full bg-white/5 hover:bg-red-500/20 text-gray-400 hover:text-red-500 flex items-center justify-center transition-all"
-                                title="${hasStarted ? 'Delete Task (Warning: some students already started)' : 'Delete Task'}">
-                            <i class="fas fa-trash text-xs"></i>
-                        </button>
-                        
-                        ${openBtn}
-                    </div>
-                </div>
-            `;
-        });
-        
-        container.innerHTML = html;
+        cachedPreparedOverviewTasks = prepared;
+        renderOverviewTaskListOnly();
     } catch (e) {
         console.error("Error fetching tasks:", e);
         container.innerHTML = `<p class="text-red-500 text-center py-4">Failed to load tasks.</p>`;
@@ -919,7 +900,9 @@ async function renderTeamOverview(tasks) {
 
 
 window.openUnifiedTaskModal = (taskId) => {
-    const task = (currentTeam?.weekly_tasks || []).find(t => t.task_id === taskId || t.id === taskId);
+    const task = (currentTeam?.weekly_tasks || []).find(
+        t => String(t.task_id || '') === String(taskId) || String(t.id || '') === String(taskId)
+    );
     if (!task) {
         console.error("Task not found:", taskId);
         return;
@@ -1554,6 +1537,10 @@ async function renderSquad() {
         select.disabled = true;
     }
 
+    const maxCap = normalizeTeamMaxMembers(currentTeam?.max_members);
+    const maxDisplay = document.getElementById('squad-max-display');
+    if (maxDisplay) maxDisplay.innerText = `/ ${maxCap}`;
+
     if(!currentTeam || !currentTeam.members || currentTeam.members.length === 0) {
         if(select) select.innerHTML = '<option value="" disabled>No members</option>';
         if(container) container.innerHTML = `<div class="p-8 text-center text-gray-500 border border-white/5 border-dashed rounded-2xl">No members currently</div>`;
@@ -1722,6 +1709,16 @@ window.sendTeamInvitation = async () => {
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Verifying...';
 
     try {
+        const maxCap = normalizeTeamMaxMembers(currentTeam?.max_members);
+        const { count: liveCount } = await supabase
+            .from('profiles')
+            .select('id', { count: 'exact', head: true })
+            .eq('team_id', currentTeam.team_id);
+
+        if (isTeamFull(liveCount ?? (currentTeam.members || []).length, maxCap)) {
+            throw new Error(`Your squad has reached its maximum capacity (${maxCap} members). Ask an admin to expand squad size first.`);
+        }
+
         const { data: user, error: userError } = await supabase
             .from('profiles')
             .select('id, full_name, team_id')
@@ -2060,6 +2057,16 @@ window.viewStudentDetails = async (uid, encodedReq) => {
 window.handleRequestAction = async (teamId, userId, userName, action) => {
     try {
         if (action === 'accept') {
+            const [{ count: liveCount }, { data: freshTeam }] = await Promise.all([
+                supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('team_id', teamId),
+                supabase.from('teams').select('*').eq('id', teamId).maybeSingle()
+            ]);
+            const maxCap = normalizeTeamMaxMembers(freshTeam?.max_members ?? currentTeam?.max_members);
+            if (isTeamFull(liveCount ?? (currentTeam.members || []).length, maxCap)) {
+                showToast(`Squad is at full capacity (${liveCount}/${maxCap} members). Ask Admin to increase team capacity.`, "warning");
+                return;
+            }
+
             const { data: prof } = await supabase.from('profiles').select('total_xp').eq('id', userId).single();
             const studentXp = prof?.total_xp || 0;
 

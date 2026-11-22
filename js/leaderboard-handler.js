@@ -1,6 +1,13 @@
 import { supabase, shouldSuppressFetchError, formatErrorMessage } from './supabase-config.js';
 import { RANKS_DATA } from './badges-data.js';
 import { TEAM_RANKS_DATA } from './team-badges-data.js';
+import {
+    buildTeamMemberStatsMap,
+    enrichTeamWithAverageMetrics,
+    compareTeamsByAverage,
+    getTeamRankObject,
+    normalizeTeamMaxMembers
+} from './team-scoring-core.js';
 
 // ==========================================
 // 1. STATE & CONFIG
@@ -54,16 +61,31 @@ async function loadGlobalHeroStats() {
         }
 
         let tRank = '--';
+        let tAvgPts = 0;
+        let tTotalPts = currentTeamData?.total_score || 0;
         if (currentTeamData) {
-            const { data: teams } = await supabase.from('teams').select('id').order('total_score', { ascending: false });
-            if (teams) {
-                const idx = teams.findIndex(t => t.id === currentTeamData.id);
-                if (idx !== -1) tRank = `#${idx + 1}`;
+            const [{ data: teams }, { data: teamProfiles }] = await Promise.all([
+                supabase.from('teams').select('*'),
+                supabase.from('profiles').select('id, team_id, total_xp').not('team_id', 'is', null)
+            ]);
+            const statsMap = buildTeamMemberStatsMap(teamProfiles || []);
+            if (teams && teams.length > 0) {
+                const rankedTeams = teams
+                    .map(t => enrichTeamWithAverageMetrics(t, statsMap))
+                    .sort(compareTeamsByAverage);
+                const idx = rankedTeams.findIndex(t => t.id === currentTeamData.id);
+                if (idx !== -1) {
+                    tRank = `#${idx + 1}`;
+                    tAvgPts = rankedTeams[idx].average_score || 0;
+                    tTotalPts = rankedTeams[idx].total_score || 0;
+                }
+            } else {
+                const enriched = enrichTeamWithAverageMetrics(currentTeamData, statsMap);
+                tAvgPts = enriched?.average_score || 0;
             }
         }
 
         const sPts = currentUserData.total_xp || 0;
-        const tPts = currentTeamData?.total_score || 0;
 
         const hSRank = document.getElementById('hero-student-rank');
         const hSBadge = document.getElementById('hero-student-badge');
@@ -82,9 +104,12 @@ async function loadGlobalHeroStats() {
         const hTPts = document.getElementById('hero-team-points');
 
         if (hTRank) hTRank.innerText = tRank;
-        if (hTPts) hTPts.innerText = `${tPts} XP`;
+        if (hTPts) {
+            hTPts.innerText = `${tAvgPts} Avg XP`;
+            hTPts.title = `Average: ${tAvgPts} XP · Total Squad: ${tTotalPts.toLocaleString()} XP`;
+        }
         if (hTBadge) {
-            const trData = getRankDataForTeam(tPts);
+            const trData = getRankDataForTeam(tAvgPts);
             hTBadge.innerText = trData.title;
             hTBadge.className = `text-[11px] sm:text-sm font-bold uppercase tracking-wide truncate ${trData.color || 'text-teal-300'}`;
         }
@@ -118,28 +143,30 @@ window.fetchAndRenderLeaderboard = async () => {
             items = data || [];
 
         } else {
-            // جلب أسماء القادة للفرق
+            // Fetch teams with leader info and rank fairly by Average XP per contributing member
             let query = supabase.from('teams').select('*, profiles!teams_leader_id_fkey(full_name)');
             
             if (currentScope === 'university' && currentTeamData?.university) {
                 query = query.eq('university', currentTeamData.university);
             }
 
-            const { data } = await query.order('total_score', { ascending: false }).limit(100);
+            const { data } = await query.limit(200);
             
-            // حساب أعداد الأعضاء
             if (data && data.length > 0) {
                 const teamIds = data.map(t => t.id);
-                const { data: memberCounts } = await supabase.from('profiles').select('team_id').in('team_id', teamIds);
+                const { data: teamProfiles } = await supabase
+                    .from('profiles')
+                    .select('id, team_id, total_xp')
+                    .in('team_id', teamIds);
                 
-                let countsMap = {};
-                memberCounts?.forEach(m => {
-                    countsMap[m.team_id] = (countsMap[m.team_id] || 0) + 1;
-                });
-                
-                data.forEach(t => t.member_count = countsMap[t.id] || 0);
+                const statsMap = buildTeamMemberStatsMap(teamProfiles || []);
+                items = data
+                    .map(t => enrichTeamWithAverageMetrics(t, statsMap))
+                    .sort(compareTeamsByAverage)
+                    .slice(0, 100);
+            } else {
+                items = [];
             }
-            items = data || [];
         }
 
         allFetchedItems = items; // حفظ البيانات للبحث المحلي
@@ -224,7 +251,8 @@ function renderLeaderboard(items, isSearchMode = false) {
         const isMe = currentType === 'students' ? (item.id === currentUserData?.id) : (item.id === currentTeamData?.id);
         if (isMe && !isSearchMode) userRankIndex = actualRank;
 
-        const points = currentType === 'students' ? (item.total_xp || 0) : (item.total_score || 0);
+        const points = currentType === 'students' ? (item.total_xp || 0) : (item.average_score || 0);
+        const totalTeamPoints = currentType === 'teams' ? (item.total_score || 0) : 0;
         const name = currentType === 'students' ? (item.full_name || 'Student') : (item.name || 'Squad');
         const avatar = currentType === 'students' ? resolveImageUrl(item.avatar_url, 'user') : resolveImageUrl(item.logo_url, 'team');
         const rankData = currentType === 'students' ? getRankDataForMember(points) : getRankDataForTeam(points);
@@ -267,6 +295,7 @@ function renderLeaderboard(items, isSearchMode = false) {
             `;
 
             const mCount = item.member_count || 0;
+            const maxCap = normalizeTeamMaxMembers(item.max_members);
             
             badgeHTML = `
                 <div class="flex flex-col gap-1.5 items-end">
@@ -274,7 +303,7 @@ function renderLeaderboard(items, isSearchMode = false) {
                         <span class="text-[11px] font-bold uppercase tracking-wider ${rankData.color}">${rankData.title}</span>
                     </div>
                     <div class="text-[10px] font-bold text-gray-400 bg-white/5 px-2 py-0.5 rounded w-fit border border-white/5">
-                        <i class="fas fa-users mr-1"></i> Members: <span class="text-white">${mCount}</span> / 5
+                        <i class="fas fa-users mr-1"></i> Members: <span class="text-white">${mCount}</span> / ${maxCap}
                     </div>
                 </div>
             `;
@@ -326,11 +355,12 @@ function renderLeaderboard(items, isSearchMode = false) {
                 ${badgeHTML}
             </div>
             
-            <div class="w-20 sm:w-28 text-right pr-0.5 sm:pr-2 shrink-0">
+            <div class="w-24 sm:w-32 text-right pr-0.5 sm:pr-2 shrink-0 flex flex-col items-end gap-0.5">
                 <div class="flex items-center gap-1 sm:gap-1.5 bg-amber-400/10 border border-amber-400/25 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl w-fit ml-auto shadow-sm">
                     <i class="fas fa-bolt text-amber-400 text-[10px] sm:text-xs"></i>
-                    <span class="text-amber-400 text-xs sm:text-base font-mono font-black whitespace-nowrap">${points} XP</span>
+                    <span class="text-amber-400 text-xs sm:text-base font-mono font-black whitespace-nowrap">${points} ${currentType === 'teams' ? 'Avg' : 'XP'}</span>
                 </div>
+                ${currentType === 'teams' ? `<span class="text-[10px] text-gray-400 font-mono whitespace-nowrap">Total: ${totalTeamPoints.toLocaleString()} (${item.contributor_count || 0})</span>` : ''}
             </div>
         </div>
         `;
@@ -419,7 +449,8 @@ function renderPodium(top3, container) {
             return;
         }
 
-        const points = currentType === 'students' ? (item.total_xp || 0) : (item.total_score || 0);
+        const points = currentType === 'students' ? (item.total_xp || 0) : (item.average_score || 0);
+        const totalTeamPoints = currentType === 'teams' ? (item.total_score || 0) : 0;
         const name = currentType === 'students' ? (item.full_name || 'Student') : (item.name || 'Squad');
         const avatar = currentType === 'students' ? resolveImageUrl(item.avatar_url, 'user') : resolveImageUrl(item.logo_url, 'team');
 
@@ -429,6 +460,10 @@ function renderPodium(top3, container) {
             roleBadge = isLeader 
                 ? `<div class="bg-purple-500/20 text-purple-300 border border-purple-500/40 px-2 py-0.5 rounded-full text-[9px] font-bold mb-2 w-fit shadow-sm flex items-center gap-1"><i class="fas fa-crown text-[8px]"></i><span>Leader</span></div>`
                 : `<div class="bg-gray-500/20 text-gray-300 border border-gray-500/30 px-2 py-0.5 rounded-full text-[9px] font-bold mb-2 w-fit shadow-sm flex items-center gap-1"><i class="fas fa-user-graduate text-[8px]"></i><span>Student</span></div>`;
+        } else {
+            const mCount = item.member_count || 0;
+            const maxCap = normalizeTeamMaxMembers(item.max_members);
+            roleBadge = `<div class="bg-teal-500/15 text-teal-300 border border-teal-500/30 px-2 py-0.5 rounded-full text-[9px] font-bold mb-2 w-fit shadow-sm flex items-center gap-1"><i class="fas fa-users text-[8px]"></i><span>${mCount}/${maxCap} · Total ${totalTeamPoints.toLocaleString()}</span></div>`;
         }
 
         const avatarSize = pos.rank === 1 ? 'w-20 h-20 sm:w-28 sm:h-28' : 'w-16 h-16 sm:w-22 sm:h-22';
@@ -450,7 +485,7 @@ function renderPodium(top3, container) {
             ${roleBadge}
             <div class="flex items-center gap-1 bg-black/70 px-3 py-1 rounded-full border border-amber-500/30 shadow-[0_0_15px_rgba(245,158,11,0.2)] mb-3">
                 <i class="fas fa-bolt text-amber-400 text-[10px]"></i>
-                <span class="text-xs sm:text-sm font-mono font-black text-amber-400">${points} XP</span>
+                <span class="text-xs sm:text-sm font-mono font-black text-amber-400">${points} ${currentType === 'teams' ? 'Avg XP' : 'XP'}</span>
             </div>
 
             <div class="w-full ${pos.height} ${pos.pedestalBg} rounded-t-3xl relative flex flex-col items-center justify-start pt-4 backdrop-blur-md overflow-hidden">
@@ -475,13 +510,13 @@ function updateStickyBar(rankIndex, items) {
     if (rankIndex !== -1 && rankIndex > 3) {
         const myItem = items[rankIndex - 1];
         const nextTarget = items[rankIndex - 2];
-        const myPoints = currentType === 'students' ? (myItem.total_xp || 0) : (myItem.total_score || 0);
-        const targetPoints = currentType === 'students' ? (nextTarget.total_xp || 0) : (nextTarget.total_score || 0);
-        const diff = targetPoints - myPoints + 1;
+        const myPoints = currentType === 'students' ? (myItem.total_xp || 0) : (myItem.average_score || 0);
+        const targetPoints = currentType === 'students' ? (nextTarget.total_xp || 0) : (nextTarget.average_score || 0);
+        const diff = Math.max(1, targetPoints - myPoints + 1);
 
         document.getElementById('sticky-rank-num').innerText = `#${rankIndex}`;
-        document.getElementById('sticky-points').innerText = `${myPoints} XP`;
-        document.getElementById('sticky-diff-text').innerText = `You need ${diff} XP to climb 1 rank!`;
+        document.getElementById('sticky-points').innerText = `${myPoints} ${currentType === 'teams' ? 'Avg XP' : 'XP'}`;
+        document.getElementById('sticky-diff-text').innerText = `You need ${diff} ${currentType === 'teams' ? 'Avg XP' : 'XP'} to climb 1 rank!`;
         
         stickyBar.classList.remove('translate-y-[200%]');
     } else {
@@ -560,14 +595,5 @@ function getRankDataForMember(points) {
 }
 
 function getRankDataForTeam(points) {
-    if (!TEAM_RANKS_DATA || TEAM_RANKS_DATA.length === 0) {
-        return { title: 'Squad', color: 'text-blue-400 bg-blue-400/10', icon: 'fa-shield-alt' };
-    }
-
-    let rank = TEAM_RANKS_DATA[0];
-    for (let i = 0; i < TEAM_RANKS_DATA.length; i++) {
-        if (points >= TEAM_RANKS_DATA[i].points_required) rank = TEAM_RANKS_DATA[i];
-        else break;
-    }
-    return rank;
+    return getTeamRankObject(points, TEAM_RANKS_DATA);
 }

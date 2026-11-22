@@ -1,10 +1,20 @@
 import { supabase } from '../../js/supabase-config.js';
+import {
+    DEFAULT_TEAM_MAX_MEMBERS,
+    normalizeTeamMaxMembers,
+    isTeamFull,
+    buildTeamMemberStatsMap,
+    enrichTeamWithAverageMetrics,
+    compareTeamsByAverage,
+    computeTeamAverageMetrics
+} from '../../js/team-scoring-core.js';
 
 // ==========================================
 // 🚀 UNIFIED TEAM MANAGEMENT CONTROLLER
 // ==========================================
 
 let allTeams = [];
+let lastFilteredTeams = [];
 let teamRequestsData = [];
 let teamInvitationsData = [];
 let teamActivitiesData = [];
@@ -145,24 +155,29 @@ function resolveImageUrl(url) {
 // 🚀 TAB 1: TEAMS MANAGER
 // ==========================================
 
+function refreshEnrichedTeams() {
+    const memberStatsMap = buildTeamMemberStatsMap(profilesList);
+    allTeams = (allTeams || []).map(t => enrichTeamWithAverageMetrics(t, memberStatsMap));
+}
+
 window.fetchTeams = async () => {
     const tbody = document.getElementById('teams-table-body');
     if (tbody) tbody.innerHTML = `<tr><td colspan="11" class="p-10 text-center"><i class="fas fa-spinner fa-spin text-teal-500 text-2xl"></i></td></tr>`;
     
     try {
-        // Fetch teams
-        const { data, error } = await supabase
-            .from('teams')
-            .select('*, leader:profiles!teams_leader_id_fkey(id, full_name, email)')
-            .order('created_at', { ascending: false });
+        const [{ data, error }, { data: profs }] = await Promise.all([
+            supabase
+                .from('teams')
+                .select('*, leader:profiles!teams_leader_id_fkey(id, full_name, email)')
+                .order('created_at', { ascending: false }),
+            supabase.from('profiles').select('*')
+        ]);
             
         if (error) throw error;
         
-        allTeams = data || [];
-        
-        // Reload profiles list to keep count updated
-        const { data: profs } = await supabase.from('profiles').select('*');
         if (profs) profilesList = profs;
+        const memberStatsMap = buildTeamMemberStatsMap(profilesList);
+        allTeams = (data || []).map(t => enrichTeamWithAverageMetrics(t, memberStatsMap));
         
         updateTeamOverviewStats();
         populateUniDropdownFilter();
@@ -200,23 +215,26 @@ window.filterTeams = () => {
     const track = document.getElementById('teams-track-filter')?.value || 'all';
     const status = document.getElementById('teams-status-filter')?.value || 'all';
     
-    const filtered = allTeams.filter(t => {
-        const leaderName = t.leader?.full_name || '';
-        const matchSearch = t.name.toLowerCase().includes(search) || 
-                            leaderName.toLowerCase().includes(search) || 
-                            t.id.toLowerCase().includes(search);
-                            
-        const matchUni = uni === 'all' || t.university === uni;
-        const matchTrack = track === 'all' || t.specialization === track;
-        
-        const isFrozen = t.status === 'frozen';
-        const matchStatus = status === 'all' || 
-                            (status === 'frozen' && isFrozen) || 
-                            (status === 'active' && !isFrozen);
-                            
-        return matchSearch && matchUni && matchTrack && matchStatus;
-    });
+    const filtered = allTeams
+        .filter(t => {
+            const leaderName = t.leader?.full_name || '';
+            const matchSearch = t.name.toLowerCase().includes(search) || 
+                                leaderName.toLowerCase().includes(search) || 
+                                t.id.toLowerCase().includes(search);
+                                
+            const matchUni = uni === 'all' || t.university === uni;
+            const matchTrack = track === 'all' || t.specialization === track;
+            
+            const isFrozen = t.status === 'frozen';
+            const matchStatus = status === 'all' || 
+                                (status === 'frozen' && isFrozen) || 
+                                (status === 'active' && !isFrozen);
+                                
+            return matchSearch && matchUni && matchTrack && matchStatus;
+        })
+        .sort(compareTeamsByAverage);
     
+    lastFilteredTeams = filtered;
     renderTeamsTable(filtered);
 };
 
@@ -231,10 +249,23 @@ function renderTeamsTable(data) {
         return;
     }
     
-    tbody.innerHTML = data.map(t => {
+    const rows = data.map((t, idx) => {
         const logo = resolveImageUrl(t.logo_url);
         const leaderName = t.leader?.full_name || 'No Leader';
-        const membersCount = profilesList.filter(p => p.team_id === t.id).length;
+        const teamMembers = profilesList.filter(p => p.team_id === t.id);
+        const metrics = computeTeamAverageMetrics({
+            totalScore: t.total_score || 0,
+            memberCount: teamMembers.length,
+            memberXps: teamMembers.map(m => m.total_xp || 0),
+            maxMembers: t.max_members
+        });
+        const membersCount = metrics.memberCount;
+        const maxMembers = metrics.maxMembers;
+        const avgScore = metrics.averageScore;
+        const totalScore = metrics.totalScore;
+        const contributorCount = metrics.contributorCount;
+        const fullCap = isTeamFull(membersCount, maxMembers);
+        const capClass = fullCap ? 'text-amber-400' : 'text-teal-400';
         const createdDate = new Date(t.created_at).toLocaleDateString('en-US');
         
         // Count active courses and tasks
@@ -258,7 +289,7 @@ function renderTeamsTable(data) {
             <button onclick="window.openTeamDetails('${t.id}')" class="text-teal-400 hover:text-teal-300 p-1" title="View Details"><i class="fas fa-eye"></i></button>
         `;
         if (canEditTeam) {
-            actionButtons += `<button onclick="window.openEditTeamModalDirect('${t.id}')" class="text-blue-400 hover:text-blue-300 p-1" title="Edit Details"><i class="fas fa-edit"></i></button>`;
+            actionButtons += `<button onclick="window.openEditTeamModalDirect('${t.id}')" class="text-blue-400 hover:text-blue-300 p-1" title="Edit Details &amp; Capacity"><i class="fas fa-edit"></i></button>`;
         }
         if (canChangeLeader || canEditTeam) {
             actionButtons += `<button onclick="window.openManageMembersModalDirect('${t.id}')" class="text-teal-400 hover:text-teal-300 p-1" title="Manage Members"><i class="fas fa-users-gear"></i></button>`;
@@ -279,20 +310,26 @@ function renderTeamsTable(data) {
         return {
             tableRow: `
             <tr class="hover:bg-white/5 transition-colors border-b border-white/5">
-                <td class="p-4 flex items-center gap-3">
-                    <img src="${logo}" class="w-9 h-9 rounded-xl object-cover border border-white/10" referrerPolicy="no-referrer">
-                    <span class="font-bold text-white">${t.name}</span>
+                <td class="px-2.5 py-3">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-[11px] font-mono text-gray-400 w-5 shrink-0">#${idx + 1}</span>
+                        <img src="${logo}" class="w-7 h-7 rounded-lg object-cover border border-white/10 shrink-0" referrerPolicy="no-referrer">
+                        <span class="font-bold text-white truncate max-w-[115px]" title="${t.name}">${t.name}</span>
+                    </div>
                 </td>
-                <td class="p-4 text-center font-semibold text-gray-300 text-xs">${leaderName}</td>
-                <td class="p-4 text-center text-gray-300 text-xs">${t.university || '--'}</td>
-                <td class="p-4 text-center font-bold text-white text-xs">${membersCount} members</td>
-                <td class="p-4 text-center text-teal-400 font-bold text-xs">${tracksMap[t.specialization] || 'General Track'}</td>
-                <td class="p-4 text-center font-mono font-bold text-yellow-500 text-xs">${t.total_score || 0}</td>
-                <td class="p-4 text-center font-semibold text-gray-300 text-xs">${coursesCount} courses</td>
-                <td class="p-4 text-center font-semibold text-gray-300 text-xs">${tasksCount} tasks</td>
-                <td class="p-4 text-center font-mono text-gray-500 text-xs">${createdDate}</td>
-                <td class="p-4 text-center">${statusBadge}</td>
-                <td class="p-4 text-right"><div class="flex items-center justify-end gap-2.5">${actionButtons}</div></td>
+                <td class="px-2 py-3 text-center font-semibold text-gray-300 text-xs max-w-[100px] truncate" title="${leaderName}">${leaderName}</td>
+                <td class="px-2 py-3 text-center text-gray-300 text-xs max-w-[95px] truncate" title="${t.university || '--'}">${t.university || '--'}</td>
+                <td class="px-2 py-3 text-center font-mono font-bold text-xs whitespace-nowrap ${capClass}" title="Active members / Max capacity">${membersCount}/${maxMembers}</td>
+                <td class="px-2 py-3 text-center text-teal-400 font-bold text-xs max-w-[88px] truncate" title="${tracksMap[t.specialization] || 'General Track'}">${tracksMap[t.specialization] || 'General'}</td>
+                <td class="px-2 py-3 text-center whitespace-nowrap">
+                    <div class="font-mono font-bold text-yellow-500 text-xs">${avgScore.toLocaleString()} Avg</div>
+                    <div class="text-[10px] text-gray-400 font-mono">Tot: ${totalScore.toLocaleString()} · ${contributorCount}</div>
+                </td>
+                <td class="px-2 py-3 text-center font-semibold text-gray-300 text-xs whitespace-nowrap">${coursesCount} ${coursesCount === 1 ? 'course' : 'courses'}</td>
+                <td class="px-2 py-3 text-center font-semibold text-gray-300 text-xs whitespace-nowrap">${tasksCount} ${tasksCount === 1 ? 'task' : 'tasks'}</td>
+                <td class="px-2 py-3 text-center font-mono text-gray-400 text-[11px] whitespace-nowrap">${createdDate}</td>
+                <td class="px-2 py-3 text-center whitespace-nowrap">${statusBadge}</td>
+                <td class="px-2.5 py-3 text-right whitespace-nowrap"><div class="flex items-center justify-end gap-1">${actionButtons}</div></td>
             </tr>
             `,
             mobileCard: `
@@ -301,7 +338,7 @@ function renderTeamsTable(data) {
                     <div class="flex items-center gap-2.5 min-w-0">
                         <img src="${logo}" class="w-10 h-10 rounded-xl object-cover bg-black/50 border border-white/10 shrink-0" onerror="this.src='../../assets/icons/zdc-icon-192.png'">
                         <div class="min-w-0">
-                            <h4 class="text-sm font-bold text-white truncate">${t.name}</h4>
+                            <h4 class="text-sm font-bold text-white truncate">#${idx + 1} · ${t.name}</h4>
                             <div class="text-[10px] text-gray-400 truncate flex items-center gap-2 mt-0.5">
                                 <span><i class="fas fa-university text-teal-400/80 mr-1"></i>${t.university || 'Unspecified'}</span>
                                 <span class="text-teal-400 font-semibold">• ${tracksMap[t.specialization] || 'General Track'}</span>
@@ -310,7 +347,8 @@ function renderTeamsTable(data) {
                     </div>
                     <div class="flex flex-col items-end gap-1 shrink-0">
                         ${statusBadge}
-                        <span class="text-[11px] font-black text-yellow-500 font-mono">${t.total_score || 0} pts</span>
+                        <span class="text-[11px] font-black text-yellow-500 font-mono">${avgScore.toLocaleString()} Avg XP</span>
+                        <span class="text-[9px] text-gray-500 font-mono">Total: ${totalScore.toLocaleString()}</span>
                     </div>
                 </div>
 
@@ -320,8 +358,8 @@ function renderTeamsTable(data) {
                         <span class="text-xs font-bold text-gray-200 truncate block mt-0.5">${leaderName}</span>
                     </div>
                     <div>
-                        <span class="text-[9px] text-gray-500 block">Members</span>
-                        <span class="text-xs font-black text-teal-400 block mt-0.5">${membersCount}</span>
+                        <span class="text-[9px] text-gray-500 block">Members / Cap</span>
+                        <span class="text-xs font-black font-mono ${capClass} block mt-0.5">${membersCount} / ${maxMembers}</span>
                     </div>
                     <div>
                         <span class="text-[9px] text-gray-500 block">Courses/Tasks</span>
@@ -352,8 +390,8 @@ function renderTeamsTable(data) {
         };
     });
 
-    if (tbody) tbody.innerHTML = data.map(r => r.tableRow).join('');
-    if (mobileCards) mobileCards.innerHTML = data.map(r => r.mobileCard).join('');
+    if (tbody) tbody.innerHTML = rows.map(r => r.tableRow).join('');
+    if (mobileCards) mobileCards.innerHTML = rows.map(r => r.mobileCard).join('');
 }
 
 // ==========================================
@@ -531,6 +569,10 @@ window.openTeamRequestDetails = (id) => {
     document.getElementById('modal-team-req-gpa').innerText = req.leader_gpa || '--';
     document.getElementById('modal-team-req-reason').innerText = req.reason || '--';
     document.getElementById('modal-team-req-notes').value = req.rejection_reason || '';
+    const maxCapInput = document.getElementById('modal-team-req-max-members');
+    if (maxCapInput) {
+        maxCapInput.value = normalizeTeamMaxMembers(req.expected_size, DEFAULT_TEAM_MAX_MEMBERS);
+    }
     
     document.getElementById('team-request-details-modal').classList.remove('hidden');
 };
@@ -550,6 +592,7 @@ window.updateTeamRequestStatus = async (newStatus) => {
     
     const reqId = document.getElementById('modal-current-team-req-id').value;
     const notes = document.getElementById('modal-team-req-notes').value.trim();
+    const maxMembersInputVal = document.getElementById('modal-team-req-max-members')?.value;
     if (!reqId) return;
     
     const req = teamRequestsData.find(r => r.id === reqId);
@@ -564,24 +607,40 @@ window.updateTeamRequestStatus = async (newStatus) => {
             let specUuid = null;
             const validTrack = tracksList.find(t => t.id === req.specialization || t.name === req.specialization);
             if (validTrack) specUuid = validTrack.id;
+
+            const chosenMaxMembers = normalizeTeamMaxMembers(maxMembersInputVal ?? req.expected_size, DEFAULT_TEAM_MAX_MEMBERS);
+            const baseTeamPayload = {
+                name: req.team_name,
+                logo_url: req.logo_url,
+                university: req.university,
+                governorate: req.governorate,
+                leader_id: req.requester_id,
+                specialization: specUuid,
+                total_score: 0,
+                courses_plan: [],
+                weekly_tasks: [],
+                requests: []
+            };
             
-            // 1. Create team
-            const { data: teamData, error: teamErr } = await supabase
+            // 1. Create team (with max_members, falling back cleanly if migration hasn't run yet)
+            let { data: teamData, error: teamErr } = await supabase
                 .from('teams')
-                .insert([{
-                    name: req.team_name,
-                    logo_url: req.logo_url,
-                    university: req.university,
-                    governorate: req.governorate,
-                    leader_id: req.requester_id,
-                    specialization: specUuid,
-                    total_score: 0,
-                    courses_plan: [],
-                    weekly_tasks: [],
-                    requests: []
-                }])
+                .insert([{ ...baseTeamPayload, max_members: chosenMaxMembers }])
                 .select()
                 .single();
+
+            if (teamErr && teamErr.message?.includes('column') && teamErr.message?.includes('max_members')) {
+                const retryRes = await supabase
+                    .from('teams')
+                    .insert([baseTeamPayload])
+                    .select()
+                    .single();
+                teamData = retryRes.data;
+                teamErr = retryRes.error;
+                if (!teamErr) {
+                    window.showToast?.('Team created (run docs/update_teams_max_members.sql to persist custom max_members).', 'info');
+                }
+            }
                 
             if (teamErr) throw teamErr;
             
@@ -976,15 +1035,22 @@ async function loadTeamDetailTabContent(tab) {
     
     if (tab === 'info') {
         const leaderName = selectedTeam.leader?.full_name || 'No Leader';
-        const membersCount = profilesList.filter(p => p.team_id === teamId).length;
+        const teamMembers = profilesList.filter(p => p.team_id === teamId);
+        const metrics = computeTeamAverageMetrics({
+            totalScore: selectedTeam.total_score || 0,
+            memberCount: teamMembers.length,
+            memberXps: teamMembers.map(m => m.total_xp || 0),
+            maxMembers: selectedTeam.max_members
+        });
         const createdDate = new Date(selectedTeam.created_at).toLocaleDateString('en-US');
         
         const isFrozen = selectedTeam.status === 'frozen';
         const statusText = isFrozen ? '🔴 Frozen & Inactive' : '🟢 Active';
         const statusColor = isFrozen ? 'text-red-400' : 'text-green-400';
         
-        // Find team leaderboard rank
-        const sortedTeams = [...allTeams].sort((a,b) => (b.total_score || 0) - (a.total_score || 0));
+        // Find team leaderboard rank by Average XP
+        refreshEnrichedTeams();
+        const sortedTeams = [...allTeams].sort(compareTeamsByAverage);
         const rankIndex = sortedTeams.findIndex(t => t.id === teamId) + 1;
         
         setText('td-info-uni', selectedTeam.university || '--');
@@ -998,9 +1064,9 @@ async function loadTeamDetailTabContent(tab) {
         }
         
         setText('td-info-leader', leaderName);
-        setText('td-info-rank', rankIndex > 0 ? `# ${rankIndex} on Platform` : '--');
-        setText('td-info-members', `${membersCount} members`);
-        setText('td-info-score', `${selectedTeam.total_score || 0} XP`);
+        setText('td-info-rank', rankIndex > 0 ? `# ${rankIndex} (by Avg XP)` : '--');
+        setText('td-info-members', `${metrics.memberCount} / ${metrics.maxMembers} members`);
+        setText('td-info-score', `${metrics.averageScore.toLocaleString()} Avg XP (Total: ${metrics.totalScore.toLocaleString()} · ${metrics.contributorCount} active)`);
         
         // Toggle action freeze button layout
         const freezeBtn = document.getElementById('td-btn-toggle-freeze');
@@ -1303,17 +1369,24 @@ async function loadTeamDetailTabContent(tab) {
                 completedVideos = vidCount || 0;
             }
             
-            // Find team rank index
-            const sortedTeams = [...allTeams].sort((a,b) => (b.total_score || 0) - (a.total_score || 0));
+            // Find team rank index by Average XP
+            refreshEnrichedTeams();
+            const sortedTeams = [...allTeams].sort(compareTeamsByAverage);
             const rankIndex = sortedTeams.findIndex(t => t.id === teamId) + 1;
+            const metrics = computeTeamAverageMetrics({
+                totalScore: selectedTeam.total_score || 0,
+                memberCount: teamMembers.length,
+                memberXps: teamMembers.map(m => m.total_xp || 0),
+                maxMembers: selectedTeam.max_members
+            });
             
             setText('td-stat-rank', rankIndex > 0 ? `# ${rankIndex}` : '--');
-            setText('td-stat-points', `${selectedTeam.total_score || 0} XP`);
+            setText('td-stat-points', `${metrics.averageScore.toLocaleString()} Avg XP (Total: ${metrics.totalScore.toLocaleString()})`);
             setText('td-stat-avg-progress', `${avgProgress}%`);
             setText('td-stat-projects', `${projectsCount} projects`);
             setText('td-stat-quizzes', `${quizzesCount} quizzes`);
             setText('td-stat-videos', `${completedVideos} videos`);
-            setText('td-stat-members', `${teamMembers.length} members`);
+            setText('td-stat-members', `${metrics.memberCount} / ${metrics.maxMembers} members`);
             
             // Count tasks
             const { data: tasks } = await supabase.from('team_tasks').select('id').eq('team_id', teamId);
@@ -1469,6 +1542,9 @@ window.openEditTeamModalDirect = (teamId) => {
     
     const trackSelect = document.getElementById('edit-team-track');
     if (trackSelect) trackSelect.value = team.specialization || '';
+
+    const capInput = document.getElementById('edit-team-max-members');
+    if (capInput) capInput.value = normalizeTeamMaxMembers(team.max_members, DEFAULT_TEAM_MAX_MEMBERS);
     
     document.getElementById('edit-team-modal').classList.remove('hidden');
 };
@@ -1492,6 +1568,12 @@ window.saveTeamData = async (e) => {
     const university = document.getElementById('edit-team-uni').value.trim();
     const governorate = document.getElementById('edit-team-gov').value.trim();
     const specialization = document.getElementById('edit-team-track').value;
+    const rawCap = Number(document.getElementById('edit-team-max-members')?.value);
+    if (!Number.isFinite(rawCap) || rawCap < 1) {
+        window.showToast?.('Team capacity must be at least 1 member.', 'error');
+        return;
+    }
+    const maxMembers = Math.floor(rawCap);
     
     try {
         const { error } = await supabase
@@ -1501,19 +1583,26 @@ window.saveTeamData = async (e) => {
                 logo_url: logoUrl,
                 university,
                 governorate,
-                specialization: specialization || null
+                specialization: specialization || null,
+                max_members: maxMembers
             })
             .eq('id', teamId);
             
-        if (error) throw error;
+        if (error) {
+            if (error.message?.includes('column') && error.message?.includes('max_members')) {
+                window.showToast?.('Please run docs/update_teams_max_members.sql in Supabase SQL Editor to enable custom max_members.', 'error');
+                return;
+            }
+            throw error;
+        }
         
         await window.logAdminAction(
             'teams:edit',
             name,
-            `Updated core team details. University: ${university}.`
+            `Updated core team details. University: ${university}. Max Capacity: ${maxMembers}.`
         );
         
-        alert("Team details saved successfully.");
+        window.showToast?.(`Team details saved (Capacity: ${maxMembers}).`, 'success');
         document.getElementById('edit-team-modal').classList.add('hidden');
         
         // Refresh details modal if it is open
@@ -1523,6 +1612,7 @@ window.saveTeamData = async (e) => {
             selectedTeam.university = university;
             selectedTeam.governorate = governorate;
             selectedTeam.specialization = specialization;
+            selectedTeam.max_members = maxMembers;
             
             document.getElementById('td-logo').src = resolveImageUrl(logoUrl);
             document.getElementById('td-name').innerText = name;
@@ -1530,10 +1620,75 @@ window.saveTeamData = async (e) => {
             await loadTeamDetailTabContent('info');
         }
         
-        window.fetchTeams();
+        await window.fetchTeams();
     } catch (err) {
         console.error("Save Team Error:", err);
-        alert("Failed to save changes: " + err.message);
+        window.showToast?.("Failed to save changes: " + err.message, 'error');
+    }
+};
+
+// --- Bulk Capacity Management ---
+window.openBulkCapacityModal = () => {
+    const can = (perm) => window.hasPermission ? window.hasPermission(perm) : true;
+    const isOwner = window.getAdminProfile ? (window.getAdminProfile()?.role || '').toLowerCase() === 'owner' : false;
+    if (!can('teams:edit') && !can('manage_requests') && !isOwner) {
+        window.showToast?.('You do not have permission to update team capacities.', 'error');
+        return;
+    }
+    const valInput = document.getElementById('bulk-capacity-value');
+    if (valInput) valInput.value = DEFAULT_TEAM_MAX_MEMBERS;
+    document.getElementById('bulk-capacity-modal')?.classList.remove('hidden');
+};
+
+window.submitBulkTeamsCapacity = async (e) => {
+    e.preventDefault();
+    const scope = document.getElementById('bulk-capacity-scope')?.value || 'all';
+    const rawVal = Number(document.getElementById('bulk-capacity-value')?.value);
+    if (!Number.isFinite(rawVal) || rawVal < 1) {
+        window.showToast?.('Capacity must be at least 1 member.', 'error');
+        return;
+    }
+    const newCap = Math.floor(rawVal);
+
+    let targetTeams = allTeams;
+    if (scope === 'filtered') {
+        targetTeams = lastFilteredTeams.length > 0 ? lastFilteredTeams : allTeams;
+    } else if (scope === 'default_only') {
+        targetTeams = allTeams.filter(t => normalizeTeamMaxMembers(t.max_members) === DEFAULT_TEAM_MAX_MEMBERS);
+    }
+
+    const targetIds = targetTeams.map(t => t.id);
+    if (targetIds.length === 0) {
+        window.showToast?.('No matching teams found for the selected scope.', 'info');
+        return;
+    }
+
+    try {
+        const { error } = await supabase
+            .from('teams')
+            .update({ max_members: newCap })
+            .in('id', targetIds);
+
+        if (error) {
+            if (error.message?.includes('column') && error.message?.includes('max_members')) {
+                window.showToast?.('Please run docs/update_teams_max_members.sql in Supabase SQL Editor first.', 'error');
+                return;
+            }
+            throw error;
+        }
+
+        await window.logAdminAction(
+            'teams:bulk_capacity',
+            `${targetIds.length} Teams (${scope})`,
+            `Updated max_members capacity to ${newCap}`
+        );
+
+        document.getElementById('bulk-capacity-modal')?.classList.add('hidden');
+        window.showToast?.(`Updated capacity to ${newCap} for ${targetIds.length} team(s).`, 'success');
+        await window.fetchTeams();
+    } catch (err) {
+        console.error('Bulk Capacity Error:', err);
+        window.showToast?.('Failed to update capacity: ' + err.message, 'error');
     }
 };
 
@@ -1550,6 +1705,16 @@ window.openManageMembersModalDirect = async (teamId) => {
     document.getElementById('mm-team-id').value = teamId;
     
     const teamMembers = profilesList.filter(p => p.team_id === teamId);
+    const maxCap = normalizeTeamMaxMembers(team.max_members, DEFAULT_TEAM_MAX_MEMBERS);
+
+    const capBadge = document.getElementById('mm-capacity-badge');
+    if (capBadge) {
+        const full = isTeamFull(teamMembers.length, maxCap);
+        capBadge.innerText = `${teamMembers.length} / ${maxCap} seats`;
+        capBadge.className = `text-xs font-mono font-bold ${full ? 'text-amber-400' : 'text-teal-400'}`;
+    }
+    const capInput = document.getElementById('mm-max-members-input');
+    if (capInput) capInput.value = maxCap;
     
     // Leader Select
     const leaderSelect = document.getElementById('mm-leader-select');
@@ -1580,6 +1745,58 @@ window.openManageMembersModalDirect = async (teamId) => {
         availableStudents.map(s => `<option value="${s.id}">${s.full_name || 'Student'} (${s.email})</option>`).join('');
         
     document.getElementById('manage-members-modal').classList.remove('hidden');
+};
+
+window.updateTeamCapacityFromModal = async () => {
+    const can = (perm) => window.hasPermission ? window.hasPermission(perm) : true;
+    const isOwner = window.getAdminProfile ? (window.getAdminProfile()?.role || '').toLowerCase() === 'owner' : false;
+    if (!can('teams:edit') && !can('manage_requests') && !isOwner) {
+        window.showToast?.('You do not have permission to edit team capacity.', 'error');
+        return;
+    }
+    const teamId = document.getElementById('mm-team-id')?.value;
+    const rawCap = Number(document.getElementById('mm-max-members-input')?.value);
+    if (!teamId || !Number.isFinite(rawCap) || rawCap < 1) {
+        window.showToast?.('Capacity must be at least 1 member.', 'error');
+        return;
+    }
+    const maxMembers = Math.floor(rawCap);
+    const team = allTeams.find(t => t.id === teamId);
+
+    try {
+        const { error } = await supabase
+            .from('teams')
+            .update({ max_members: maxMembers })
+            .eq('id', teamId);
+
+        if (error) {
+            if (error.message?.includes('column') && error.message?.includes('max_members')) {
+                window.showToast?.('Please run docs/update_teams_max_members.sql in Supabase SQL Editor first.', 'error');
+                return;
+            }
+            throw error;
+        }
+
+        if (team) team.max_members = maxMembers;
+        if (selectedTeam && selectedTeam.id === teamId) selectedTeam.max_members = maxMembers;
+
+        await window.logAdminAction(
+            'teams:edit_capacity',
+            team?.name || teamId,
+            `Updated max_members capacity to ${maxMembers}`
+        );
+
+        window.showToast?.(`Squad capacity updated to ${maxMembers} seats.`, 'success');
+        window.openManageMembersModalDirect(teamId);
+        if (selectedTeam && selectedTeam.id === teamId) {
+            loadTeamDetailTabContent('info');
+            loadTeamDetailTabContent('stats');
+        }
+        await window.fetchTeams();
+    } catch (err) {
+        console.error('Update Capacity Error:', err);
+        window.showToast?.('Failed to update capacity: ' + err.message, 'error');
+    }
 };
 
 window.submitChangeLeader = async () => {
@@ -1698,14 +1915,39 @@ window.submitAddTeamMember = async () => {
     const teamId = document.getElementById('mm-team-id').value;
     const memberId = document.getElementById('mm-add-member-select').value;
     if (!teamId || !memberId) {
-        alert("Please select a student first to add to the team.");
+        window.showToast?.("Please select a student first to add to the team.", "error");
         return;
     }
     
     const team = allTeams.find(t => t.id === teamId);
     if (!team) return;
+
+    const currentMembers = profilesList.filter(p => p.team_id === teamId);
+    const currentCap = normalizeTeamMaxMembers(team.max_members, DEFAULT_TEAM_MAX_MEMBERS);
     
     try {
+        if (isTeamFull(currentMembers.length, currentCap)) {
+            const nextCap = currentMembers.length + 1;
+            const confirmed = await window.showCustomConfirm(
+                "Squad Capacity Reached",
+                `This team is currently at capacity (${currentMembers.length}/${currentCap}). Expand team capacity to ${nextCap} members and add this student?`,
+                null,
+                null,
+                'warning'
+            );
+            if (!confirmed) return;
+
+            const { error: capErr } = await supabase
+                .from('teams')
+                .update({ max_members: nextCap })
+                .eq('id', teamId);
+            if (capErr && !(capErr.message?.includes('column') && capErr.message?.includes('max_members'))) {
+                throw capErr;
+            }
+            team.max_members = nextCap;
+            if (selectedTeam && selectedTeam.id === teamId) selectedTeam.max_members = nextCap;
+        }
+
         const { error } = await supabase
             .from('profiles')
             .update({ team_id: teamId })
@@ -1719,14 +1961,14 @@ window.submitAddTeamMember = async () => {
             `Added new member to team`
         );
         
-        alert("Member added to the team successfully.");
+        window.showToast?.("Member added to the team successfully.", "success");
         
         // Refresh data
         const { data: profs } = await supabase.from('profiles').select('*');
         if (profs) profilesList = profs;
         
         window.openManageMembersModalDirect(teamId);
-        window.fetchTeams();
+        await window.fetchTeams();
         
         if (selectedTeam && selectedTeam.id === teamId) {
             loadTeamDetailTabContent('info');
@@ -1734,7 +1976,7 @@ window.submitAddTeamMember = async () => {
         }
     } catch (err) {
         console.error("Add Member Error:", err);
-        alert("Failed to add member: " + err.message);
+        window.showToast?.("Failed to add member: " + err.message, "error");
     }
 };
 
@@ -2311,13 +2553,18 @@ window.exportTeamsToCSV = () => {
         return;
     }
 
-    const headers = ['Team Name', 'Leader', 'University', 'Governorate', 'Track', 'Score', 'Status', 'Created At'];
-    const rows = allTeams.map(t => [
+    const headers = ['Team Name', 'Leader', 'University', 'Governorate', 'Track', 'Members', 'Max Members', 'Average XP', 'Total XP', 'Status', 'Created At'];
+    refreshEnrichedTeams();
+    const sorted = [...allTeams].sort(compareTeamsByAverage);
+    const rows = sorted.map(t => [
         t.name || '',
         t.leader_name || t.leader?.full_name || '',
         t.university || '',
         t.governorate || '',
         typeof tracksMap !== 'undefined' ? (tracksMap[t.specialization] || t.specialization || '') : (t.specialization || ''),
+        t.member_count ?? 0,
+        t.max_members ?? DEFAULT_TEAM_MAX_MEMBERS,
+        t.average_score ?? 0,
         t.total_score || 0,
         t.status === 'frozen' ? 'Frozen' : 'Active',
         t.created_at ? new Date(t.created_at).toLocaleDateString('en-US') : ''
