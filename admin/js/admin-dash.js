@@ -1733,6 +1733,8 @@ function loadModuleData(moduleId) {
         if (typeof window.initReferencesMgmt === 'function') window.initReferencesMgmt();
     } else if (moduleId === 'experts-mgmt') {
         if (typeof window.initExpertsMgmt === 'function') window.initExpertsMgmt();
+    } else if (moduleId === 'agent-automation') {
+        if (typeof window.initAgentAutomation === 'function') window.initAgentAutomation();
     } else if (moduleId === 'learning-roadmap') {
         window._roadmapHasAutoFitted = false;
         initInteractiveRoadmap('admin');

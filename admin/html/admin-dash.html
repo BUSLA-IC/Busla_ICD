@@ -133,6 +133,10 @@
                 <i class="fas fa-sitemap w-5 text-center"></i> <span>Curriculum Tree</span>
             </button>
 
+            <button data-target="agent-automation" data-perm="manage_content,settings:admins" class="nav-btn hidden w-full flex items-center gap-3 p-2.5 rounded-xl text-gray-400 hover:bg-white/5 transition-all text-left text-sm">
+                <i class="fas fa-microchip w-5 text-center"></i> <span>Agent Automation</span>
+            </button>
+
             <button data-target="tools-mgmt" data-perm="manage_content" class="nav-btn hidden w-full flex items-center gap-3 p-2.5 rounded-xl text-gray-400 hover:bg-white/5 transition-all text-left text-sm">
                 <i class="fas fa-tools w-5 text-center"></i> <span>Tools Management</span>
             </button>
@@ -754,6 +758,9 @@
                     <button id="btn-ai-project" data-perm="content:project:create,manage_content" onclick="projectAiEngine.openWizard()" class="hidden bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-400 font-bold px-2.5 py-1.5 sm:px-5 sm:py-2.5 rounded-lg sm:rounded-xl border border-emerald-500/20 transition-all items-center gap-1.5 text-xs active:scale-95 cursor-pointer">
                         <i class="fas fa-robot text-sm sm:text-lg"></i> <span class="text-xs">Smart Project</span>
                     </button>
+                    <button id="btn-open-agent-hub" data-perm="manage_content,settings:admins" onclick="window.openAgentAutomationForCourse && window.openAgentAutomationForCourse()" class="bg-white/5 hover:bg-white/10 text-gray-200 hover:text-white font-bold px-2.5 py-1.5 sm:px-4 sm:py-2.5 rounded-lg sm:rounded-xl border border-white/15 transition-all flex items-center gap-1.5 text-xs active:scale-95 cursor-pointer whitespace-nowrap">
+                        <i class="fas fa-microchip text-xs"></i> <span>Agent API</span>
+                    </button>
                     <button onclick="window.cmOpenModal()" data-perm="content:phase:create,content:course:create,content:material:create,content:quiz:create,content:project:create,manage_content" class="bg-b-primary hover:bg-teal-600 text-white font-bold px-3 py-1.5 sm:px-5 sm:py-2.5 rounded-lg sm:rounded-xl shadow-lg transition-all flex items-center gap-1.5 text-xs sm:text-sm active:scale-95 cursor-pointer">
                         <i class="fas fa-plus text-xs"></i> <span>Create New</span>
                     </button>
@@ -884,6 +891,11 @@
                 </div>
             </div>
         </div><!-- /content-mgmt -->
+
+        <!-- Tab: AI Agent Automation & API Hub -->
+        <div id="agent-automation" class="tab-content hidden h-full flex flex-col bg-black">
+            <div id="agent-automation-root" class="h-full flex flex-col min-h-0"></div>
+        </div><!-- /agent-automation -->
 
         <!-- Tab: Learning Roadmap -->
         <div id="learning-roadmap" class="tab-content hidden h-full flex flex-col bg-black">
@@ -5555,6 +5567,7 @@
     <!-- Module Scripts Load -->
     <script type="module" src="../js/admin-dash.js?v=3.1"></script>
     <script type="module" src="../js/content-mgmt.js?v=3.0"></script>
+    <script type="module" src="../js/agent-automation.js?v=1.0"></script>
     <script type="module" src="../js/member-requests.js?v=3.0"></script>
     <script type="module" src="../js/team-mgmt.js?v=3.0"></script>
     <script type="module" src="../js/users-mgmt.js?v=3.1"></script>
