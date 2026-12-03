@@ -86,17 +86,18 @@
                 updateViaCache: 'none'
             });
 
-            swRegistration.update();
+            const safeUpdateSW = () => {
+                if (!swRegistration || navigator.onLine === false) return;
+                Promise.resolve(swRegistration.update()).catch(() => {
+                    // Ignore transient network/preview-restart fetch failures during background SW update checks
+                });
+            };
 
-            setInterval(() => {
-                if (swRegistration) {
-                    swRegistration.update();
-                }
-            }, 15 * 60 * 1000);
+            setInterval(safeUpdateSW, 15 * 60 * 1000);
 
             document.addEventListener('visibilitychange', () => {
-                if (document.visibilityState === 'visible' && swRegistration) {
-                    swRegistration.update();
+                if (document.visibilityState === 'visible') {
+                    safeUpdateSW();
                 }
             });
 

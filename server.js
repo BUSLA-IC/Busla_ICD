@@ -25,6 +25,9 @@ if (express) {
     index: 'index.html',
     setHeaders: (res, filePath) => {
       const ext = path.extname(filePath).toLowerCase();
+      if (path.basename(filePath) === 'sw.js') {
+        res.setHeader('Service-Worker-Allowed', '/');
+      }
       if (['.html', '.css', '.js', '.mjs', '.json', '.webmanifest'].includes(ext)) {
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         res.setHeader('Pragma', 'no-cache');
