@@ -24,8 +24,8 @@ import {
     computeQuestionAnalytics,
     buildExportDataset,
     formatAnswerDisplay
-} from '../../js/forms-core.js';
-import { mountFormRenderer } from '../../js/form-renderer.js';
+} from '../../js/forms-core.js?v=2.9.0';
+import { mountFormRenderer } from '../../js/form-renderer.js?v=2.9.0';
 
 const state = {
     view: 'directory', // 'directory' | 'studio' | 'responses'
@@ -850,7 +850,7 @@ function renderHeaderBrandingControls(draft) {
 
                     ${hdr.icon_mode === 'zdc' ? `
                         <div class="flex items-center gap-3 p-2.5 rounded-lg bg-[#161616] border border-[#2E2E2E]">
-                            <img src="${ZDC_DEFAULT_ICON_PATH}" alt="ZDC Icon" class="w-10 h-10 rounded-xl object-cover border border-[#2E2E2E] bg-[#0D0D0D] shrink-0">
+                            <img src="${ZDC_DEFAULT_ICON_PATH}" alt="ZDC Icon" class="w-11 h-11 rounded-xl object-contain border border-[#2E2E2E] bg-[#0D0D0D] shrink-0">
                             <div class="text-xs">
                                 <p class="font-bold text-[#EFECE6]">Official ZDC Badge Active</p>
                                 <p class="text-[11px] text-[#8E8E8E]">Displayed prominently in the form header.</p>

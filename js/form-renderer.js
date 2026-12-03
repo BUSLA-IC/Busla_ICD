@@ -11,7 +11,7 @@ import {
     resolveNextSectionIndex,
     validateSectionAnswers,
     sanitizeSubmissionUrl
-} from './forms-core.js';
+} from './forms-core.js?v=2.9.0';
 
 export function renderFormHeaderBrandMarkup(header = {}) {
     const coverUrl = String(header?.cover_image_url || '').trim();
@@ -21,21 +21,21 @@ export function renderFormHeaderBrandMarkup(header = {}) {
     let iconHtml = '';
     if (iconMode === 'zdc') {
         iconHtml = `
-            <div class="w-14 h-14 rounded-2xl bg-[#0D0D0D] border border-[#2E2E2E] overflow-hidden flex items-center justify-center shrink-0 shadow-lg" data-form-header-icon="zdc">
-                <img src="${ZDC_DEFAULT_ICON_PATH}" alt="ZDC Official Emblem" class="w-full h-full object-cover rounded-2xl" referrerpolicy="no-referrer">
+            <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#0D0D0D] border border-[#2E2E2E] overflow-hidden flex items-center justify-center shrink-0 shadow-lg" data-form-header-icon="zdc">
+                <img src="${ZDC_DEFAULT_ICON_PATH}" alt="ZDC Official Emblem" class="w-full h-full object-contain rounded-2xl block" referrerpolicy="no-referrer">
             </div>
         `;
     } else if (iconMode === 'fontawesome') {
         const faCls = iconValue.startsWith('fa-') ? iconValue : 'fa-clipboard-list';
         iconHtml = `
-            <div class="w-14 h-14 rounded-2xl bg-[#222222] border border-[#2E2E2E] flex items-center justify-center text-[#EFECE6] text-2xl shrink-0 shadow-lg" data-form-header-icon="fontawesome">
+            <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#222222] border border-[#2E2E2E] flex items-center justify-center text-[#EFECE6] text-2xl shrink-0 shadow-lg" data-form-header-icon="fontawesome">
                 <i class="fas ${escapeHtml(faCls)}"></i>
             </div>
         `;
     } else if (iconMode === 'custom' && iconValue) {
         iconHtml = `
-            <div class="w-14 h-14 rounded-2xl bg-[#0D0D0D] border border-[#2E2E2E] overflow-hidden flex items-center justify-center shrink-0 shadow-lg" data-form-header-icon="custom">
-                <img src="${escapeHtml(iconValue)}" alt="Form Icon" class="w-full h-full object-cover rounded-2xl" referrerpolicy="no-referrer">
+            <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#0D0D0D] border border-[#2E2E2E] overflow-hidden flex items-center justify-center shrink-0 shadow-lg" data-form-header-icon="custom">
+                <img src="${escapeHtml(iconValue)}" alt="Form Icon" class="w-full h-full object-cover rounded-2xl block" referrerpolicy="no-referrer">
             </div>
         `;
     }

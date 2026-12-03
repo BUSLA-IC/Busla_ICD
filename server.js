@@ -28,7 +28,7 @@ if (express) {
       if (path.basename(filePath) === 'sw.js') {
         res.setHeader('Service-Worker-Allowed', '/');
       }
-      if (['.html', '.css', '.js', '.mjs', '.json', '.webmanifest'].includes(ext)) {
+      if (['.html', '.css', '.js', '.mjs', '.json', '.webmanifest'].includes(ext) || filePath.includes(path.join('assets', 'icons'))) {
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         res.setHeader('Pragma', 'no-cache');
         res.setHeader('Expires', '0');

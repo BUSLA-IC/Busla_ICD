@@ -4,7 +4,7 @@
  * Desktop & Mobile Support with Instant Auto-Updates
  */
 
-const CACHE_VERSION = 'zdc-pwa-v2.8.0';
+const CACHE_VERSION = 'zdc-pwa-v2.9.0';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 
@@ -12,13 +12,13 @@ const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 const PRECACHE_ASSETS = [
     './index.html',
     './manifest.webmanifest',
-    './css/tailwind.min.css?v=2.8.0',
+    './css/tailwind.min.css?v=2.9.0',
     './css/roadmap.css',
-    './assets/icons/zdc-icon-192.png?v=2.8.0',
-    './assets/icons/zdc-icon-512.png?v=2.8.0',
-    './assets/icons/zdc-icon-maskable-512.png?v=2.8.0',
-    './assets/icons/zdc-icon.png?v=2.8.0',
-    './assets/icons/apple-touch-icon.png?v=2.8.0',
+    './assets/icons/zdc-icon-192.png?v=2.9.0',
+    './assets/icons/zdc-icon-512.png?v=2.9.0',
+    './assets/icons/zdc-icon-maskable-512.png?v=2.9.0',
+    './assets/icons/zdc-icon.png?v=2.9.0',
+    './assets/icons/apple-touch-icon.png?v=2.9.0',
     './js/custom-dialogs.js',
     './js/omni-search.js',
     './js/pwa-handler.js'
@@ -164,8 +164,24 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Rule 5: Images & Media (Stale-While-Revalidate with background refresh)
+    // Rule 5: Images & Media (Network-First for brand icons, Stale-While-Revalidate for other media)
     if (request.destination === 'image' || request.destination === 'font') {
+        if (url.pathname.includes('/assets/icons/')) {
+            event.respondWith(
+                fetchFresh(request)
+                    .then((networkResponse) => {
+                        if (networkResponse && networkResponse.status === 200) {
+                            const responseClone = networkResponse.clone();
+                            caches.open(DYNAMIC_CACHE).then((cache) => {
+                                cache.put(request, responseClone);
+                            });
+                        }
+                        return networkResponse;
+                    })
+                    .catch(() => safeMatchOrFallback(request))
+            );
+            return;
+        }
         event.respondWith(
             caches.match(request).then((cachedResponse) => {
                 const fetchPromise = fetch(request)

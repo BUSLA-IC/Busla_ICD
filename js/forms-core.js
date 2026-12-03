@@ -17,8 +17,8 @@ export const FORM_STATUSES = ['draft', 'published', 'closed', 'archived'];
 export const ACCESS_MODES = ['public', 'authenticated', 'roles'];
 export const REVIEW_STATUSES = ['pending', 'accepted', 'rejected'];
 export const ZDC_DEFAULT_ICON_PATH = (typeof window !== 'undefined' && import.meta?.url)
-    ? new URL('../assets/icons/zdc-icon-192.png?v=2.8.0', import.meta.url).href
-    : 'assets/icons/zdc-icon-192.png';
+    ? new URL('../assets/icons/zdc-icon-512.png?v=2.9.0', import.meta.url).href
+    : 'assets/icons/zdc-icon-512.png?v=2.9.0';
 
 export const PRESET_FORM_ICONS = [
     { id: 'fa-clipboard-list', label: 'Clipboard' },
