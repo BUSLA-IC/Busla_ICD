@@ -26,6 +26,18 @@ import {
     buildQuickCurlTest,
 } from '../../js/agent-api-core.js';
 
+function isCookieGatedHost(hostOrUrl) {
+    const raw = String(hostOrUrl || '').toLowerCase();
+    return (
+        raw.includes('ais-dev-') ||
+        raw.includes('ais-pre-') ||
+        raw.includes('localhost') ||
+        raw.includes('127.0.0.1')
+    );
+}
+
+const DEFAULT_IS_PREVIEW_HOST = typeof window !== 'undefined' && isCookieGatedHost(window.location.hostname);
+
 const state = {
     initialized: false,
     activeSubtab: 'studio', // 'studio' | 'keys' | 'playground'
@@ -68,7 +80,8 @@ const state = {
         avoidDuplicates: true,
         includeVideoManifest: true,
         verifyStepByStep: true,
-        transport: 'rest',
+        transport: DEFAULT_IS_PREVIEW_HOST ? 'supabase_rpc' : 'rest',
+        customBaseUrl: typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000',
         includeKeyInPrompt: false,
     },
 
@@ -323,9 +336,11 @@ function computeCurrentPromptAndPlan() {
         ? state.sessionSecrets.get(state.selectedSessionKeyId) || ''
         : '';
 
+    const effectiveBaseUrl = String(f.customBaseUrl || window.location.origin || '').trim().replace(/\/+$/, '');
+
     const prompt = buildAgentAutomationPrompt({
         transport: f.transport,
-        baseUrl: window.location.origin,
+        baseUrl: effectiveBaseUrl,
         supabaseUrl: CONFIG.SUPABASE.URL,
         supabaseAnonKey: CONFIG.SUPABASE.ANON_KEY,
         apiKey: selectedSecret,
@@ -357,7 +372,7 @@ function computeCurrentPromptAndPlan() {
 
     const curlCmd = buildQuickCurlTest({
         transport: f.transport,
-        baseUrl: window.location.origin,
+        baseUrl: effectiveBaseUrl,
         supabaseUrl: CONFIG.SUPABASE.URL,
         supabaseAnonKey: CONFIG.SUPABASE.ANON_KEY,
         apiKey: f.includeKeyInPrompt && selectedSecret ? selectedSecret : '',
@@ -678,11 +693,30 @@ function renderStudioView() {
                         <div>
                             <label for="ag-transport" class="${labelCls}">API Endpoint Mode</label>
                             <select id="ag-transport" data-no-custom-select="true" class="${inputCls} cursor-pointer">
+                                <option value="supabase_rpc" ${f.transport === 'supabase_rpc' ? 'selected' : ''}>Direct Supabase RPC (Python / External / Anywhere)</option>
                                 <option value="rest" ${f.transport === 'rest' ? 'selected' : ''}>Platform REST API (/api/agent/v1)</option>
-                                <option value="supabase_rpc" ${f.transport === 'supabase_rpc' ? 'selected' : ''}>Direct Supabase RPC (Vercel / Static)</option>
                             </select>
                         </div>
                     </div>
+
+                    ${f.transport === 'rest' ? `
+                        <div class="space-y-2">
+                            <label for="ag-custom-base-url" class="${labelCls}">Public REST Base URL</label>
+                            <input id="ag-custom-base-url" type="url" placeholder="https://your-production-domain.com" value="${escapeHtml(f.customBaseUrl)}" class="${inputCls} font-mono text-xs" />
+                            ${isCookieGatedHost(f.customBaseUrl) ? `
+                                <div class="p-3 rounded-xl bg-black border border-white/15 text-[11px] text-gray-300 space-y-2">
+                                    <p><strong>External Agent Note:</strong> Preview/local URLs (<code class="font-mono text-white">ais-dev-*</code> / <code class="font-mono text-white">localhost</code>) require browser cookies, so external Python/curl/n8n scripts are blocked by the proxy. Deploy to your public domain or use <strong>Direct Supabase RPC</strong>.</p>
+                                    <button type="button" id="ag-btn-switch-rpc" class="px-3 py-1.5 rounded-lg bg-b-primary hover:bg-white text-black font-bold text-[11px] cursor-pointer">
+                                        Switch to Direct Supabase RPC (Recommended for Python / External Agents)
+                                    </button>
+                                </div>
+                            ` : ''}
+                        </div>
+                    ` : `
+                        <div class="p-2.5 rounded-xl bg-black border border-white/10 text-[11px] text-gray-400">
+                            Using public gateway <code class="font-mono text-gray-200">${escapeHtml(CONFIG.SUPABASE.URL)}/rest/v1/rpc/agent_api_dispatch</code> — works directly from Python, Pydroid 3, Claude, Cursor, and curl with no browser cookies required.
+                        </div>
+                    `}
 
                     <div>
                         <label for="ag-custom-instructions" class="${labelCls}">Custom Task Instructions (Optional)</label>
@@ -1228,6 +1262,11 @@ function bindEvents() {
         bindSelect('ag-language', 'language');
         bindSelect('ag-transport', 'transport');
 
+        document.getElementById('ag-btn-switch-rpc')?.addEventListener('click', () => {
+            state.form.transport = 'supabase_rpc';
+            renderRoot();
+        });
+
         const bindInputLive = (id, key) => {
             const el = document.getElementById(id);
             if (!el) return;
@@ -1248,6 +1287,7 @@ function bindEvents() {
         bindInputLive('ag-rubric-count', 'rubricCriteriaCount');
         bindInputLive('ag-proj-xp', 'projectMaxPoints');
         bindInputLive('ag-custom-instructions', 'customInstructions');
+        bindInputLive('ag-custom-base-url', 'customBaseUrl');
 
         const bindCheck = (id, key) => {
             const el = document.getElementById(id);

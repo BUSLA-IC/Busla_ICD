@@ -1735,6 +1735,8 @@ function loadModuleData(moduleId) {
         if (typeof window.initExpertsMgmt === 'function') window.initExpertsMgmt();
     } else if (moduleId === 'agent-automation') {
         if (typeof window.initAgentAutomation === 'function') window.initAgentAutomation();
+    } else if (moduleId === 'forms-mgmt') {
+        if (typeof window.initFormsMgmt === 'function') window.initFormsMgmt();
     } else if (moduleId === 'learning-roadmap') {
         window._roadmapHasAutoFitted = false;
         initInteractiveRoadmap('admin');
@@ -1853,6 +1855,17 @@ function hasPermission(permId, context = null) {
     if (permId === 'manage_reports') {
         if (checkSet.has('manage_reports')) return true;
         return Array.from(checkSet).some(p => p.startsWith('reports:'));
+    }
+
+    // Bridge Umbrella: manage_forms
+    if (permId === 'manage_forms') {
+        if (checkSet.has('manage_forms')) return true;
+        return Array.from(checkSet).some(p => p.startsWith('forms:'));
+    }
+
+    // If checking a specific forms permission and user has general manage_forms
+    if (permId.startsWith('forms:') && checkSet.has('manage_forms')) {
+        return true;
     }
 
     // If checking a specific content permission and user has general manage_content

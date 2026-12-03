@@ -30,6 +30,7 @@
     </script>
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
@@ -72,6 +73,12 @@
             width: 15px;
             height: 2px;
             background: rgba(255, 255, 255, 0.08);
+        }
+        #zdc-forms-print-sheet { display: none; }
+        @media print {
+            body.zdc-printing-forms > *:not(#zdc-forms-print-sheet) { display: none !important; }
+            body.zdc-printing-forms { background: #ffffff !important; color: #111111 !important; overflow: visible !important; height: auto !important; }
+            body.zdc-printing-forms #zdc-forms-print-sheet { display: block !important; position: static !important; width: 100% !important; }
         }
     </style>
     <link rel="stylesheet" href="../../css/roadmap.css?v=3.0">
@@ -151,6 +158,10 @@
 
             <button data-target="member-requests" data-perm="settings:admins,teams:approve,manage_requests" class="nav-btn hidden w-full flex items-center gap-3 p-2.5 rounded-xl text-gray-400 hover:bg-white/5 transition-all text-left text-sm">
                 <i class="fas fa-users w-5 text-center"></i> <span>Member Requests</span>
+            </button>
+
+            <button data-target="forms-mgmt" data-perm="forms:view,forms:create,forms:edit,forms:responses:view,manage_forms" class="nav-btn hidden w-full flex items-center gap-3 p-2.5 rounded-xl text-gray-400 hover:bg-white/5 transition-all text-left text-sm">
+                <i class="fas fa-clipboard-list w-5 text-center"></i> <span>Forms &amp; Surveys</span>
             </button>
 
             <button data-target="project-audit" data-perm="reviews:submissions,reviews:leaders,reviews:regrade,reviews:grades:approve,reviews:grades:reject,audit_projects" class="nav-btn hidden w-full flex items-center gap-3 p-2.5 rounded-xl text-gray-400 hover:bg-white/5 transition-all text-left text-sm">
@@ -3137,6 +3148,11 @@
             </div>
         </div>
 
+        <!-- Tab: Forms & Surveys Management -->
+        <section id="forms-mgmt" class="tab-content hidden space-y-6 pb-12">
+            <div id="forms-mgmt-root"></div>
+        </section>
+
     </main>
 
     <!-- Slide-over Drawer for Permissions Management -->
@@ -5575,6 +5591,7 @@
     <script type="module" src="../js/tools-mgmt.js?v=3.0"></script>
     <script type="module" src="../js/references-mgmt.js?v=3.0"></script>
     <script type="module" src="../js/experts-mgmt.js?v=3.1"></script>
+    <script type="module" src="../js/forms-mgmt.js?v=1.0"></script>
     <script type="module" src="../../js/tools-drawer.js?v=3.0"></script>
     <script type="module" src="../../js/references-drawer.js?v=3.0"></script>
 

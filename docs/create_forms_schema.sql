@@ -1,0 +1,299 @@
+-- ============================================================================
+-- ZDC PLATFORM - DYNAMIC FORM BUILDER & RESPONSES MANAGEMENT SCHEMA
+-- Execute this script in your Supabase SQL Editor to enable Forms & Surveys.
+-- ============================================================================
+
+-- 1. Forms Table
+CREATE TABLE IF NOT EXISTS public.forms (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    slug text UNIQUE NOT NULL,
+    title text NOT NULL,
+    description text DEFAULT ''::text,
+    status text NOT NULL DEFAULT 'draft'::text CHECK (status IN ('draft', 'published', 'closed', 'archived')),
+    access_mode text NOT NULL DEFAULT 'public'::text CHECK (access_mode IN ('public', 'authenticated', 'roles')),
+    allowed_roles text[] NOT NULL DEFAULT '{}'::text[],
+    require_profile_autofill boolean NOT NULL DEFAULT false,
+    single_submission boolean NOT NULL DEFAULT false,
+    allow_edit_after_submit boolean NOT NULL DEFAULT false,
+    max_responses integer CHECK (max_responses IS NULL OR max_responses > 0),
+    starts_at timestamp with time zone,
+    ends_at timestamp with time zone,
+    notify_on_submit boolean NOT NULL DEFAULT true,
+    confirmation_message text DEFAULT 'Thank you! Your response has been recorded.'::text,
+    schema_json jsonb NOT NULL DEFAULT '{"sections":[]}'::jsonb,
+    schema_version integer NOT NULL DEFAULT 1,
+    created_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+    created_at timestamp with time zone NOT NULL DEFAULT now(),
+    updated_at timestamp with time zone NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_forms_slug ON public.forms(slug);
+CREATE INDEX IF NOT EXISTS idx_forms_status ON public.forms(status);
+CREATE INDEX IF NOT EXISTS idx_forms_created_at ON public.forms(created_at DESC);
+
+-- 2. Form Submissions Table
+CREATE TABLE IF NOT EXISTS public.form_submissions (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    form_id uuid NOT NULL REFERENCES public.forms(id) ON DELETE CASCADE,
+    schema_version integer NOT NULL DEFAULT 1,
+    respondent_user_id uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+    respondent_role text,
+    respondent_name text,
+    respondent_email text,
+    client_fingerprint text,
+    answers_json jsonb NOT NULL DEFAULT '{}'::jsonb,
+    attachments_json jsonb NOT NULL DEFAULT '[]'::jsonb,
+    review_status text NOT NULL DEFAULT 'pending'::text CHECK (review_status IN ('pending', 'accepted', 'rejected')),
+    review_notes text DEFAULT ''::text,
+    reviewed_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+    reviewed_at timestamp with time zone,
+    submitted_at timestamp with time zone NOT NULL DEFAULT now(),
+    updated_at timestamp with time zone NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_form_submissions_form_id ON public.form_submissions(form_id);
+CREATE INDEX IF NOT EXISTS idx_form_submissions_user_id ON public.form_submissions(respondent_user_id);
+CREATE INDEX IF NOT EXISTS idx_form_submissions_status ON public.form_submissions(review_status);
+CREATE INDEX IF NOT EXISTS idx_form_submissions_submitted_at ON public.form_submissions(submitted_at DESC);
+
+-- 3. Helper Function: Check if current user has an allowed role for a form
+CREATE OR REPLACE FUNCTION public.can_user_access_form(target_form_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    f_record record;
+    u_role text;
+    is_adm boolean;
+BEGIN
+    SELECT status, access_mode, allowed_roles INTO f_record
+    FROM public.forms
+    WHERE id = target_form_id;
+
+    IF NOT FOUND THEN
+        RETURN false;
+    END IF;
+
+    IF public.is_admin() THEN
+        RETURN true;
+    END IF;
+
+    IF f_record.status <> 'published' THEN
+        RETURN false;
+    END IF;
+
+    IF f_record.access_mode = 'public' THEN
+        RETURN true;
+    END IF;
+
+    IF auth.uid() IS NULL THEN
+        RETURN false;
+    END IF;
+
+    IF f_record.access_mode = 'authenticated' THEN
+        RETURN true;
+    END IF;
+
+    SELECT lower(coalesce(role, 'student')) INTO u_role
+    FROM public.profiles
+    WHERE id = auth.uid();
+
+    u_role := coalesce(u_role, 'student');
+    is_adm := u_role IN ('owner', 'master admin', 'admin', 'leader supervisor', 'content manager', 'team reviewer', 'project reviewer', 'support');
+
+    IF 'admin' = ANY(f_record.allowed_roles) AND is_adm THEN
+        RETURN true;
+    END IF;
+
+    RETURN u_role = ANY(f_record.allowed_roles);
+END;
+$$;
+
+-- 4. RPC for Public/Authenticated Form Runner Quota & Duplicate Check
+CREATE OR REPLACE FUNCTION public.get_form_submission_meta(target_form_id uuid, client_fp text DEFAULT NULL)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    total_cnt integer := 0;
+    user_sub_id uuid := NULL;
+BEGIN
+    SELECT count(*) INTO total_cnt
+    FROM public.form_submissions
+    WHERE form_id = target_form_id;
+
+    IF auth.uid() IS NOT NULL THEN
+        SELECT id INTO user_sub_id
+        FROM public.form_submissions
+        WHERE form_id = target_form_id
+          AND respondent_user_id = auth.uid()
+        ORDER BY submitted_at DESC
+        LIMIT 1;
+    ELSIF client_fp IS NOT NULL AND length(trim(client_fp)) > 0 THEN
+        SELECT id INTO user_sub_id
+        FROM public.form_submissions
+        WHERE form_id = target_form_id
+          AND client_fingerprint = client_fp
+        ORDER BY submitted_at DESC
+        LIMIT 1;
+    END IF;
+
+    RETURN jsonb_build_object(
+        'total_responses', total_cnt,
+        'already_submitted', user_sub_id IS NOT NULL,
+        'existing_submission_id', user_sub_id
+    );
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.get_form_submission_meta(uuid, text) TO anon, authenticated;
+
+-- 5. Server-Side Guard Trigger on form_submissions INSERT
+CREATE OR REPLACE FUNCTION public.enforce_form_submission_rules()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    f_record record;
+    current_cnt integer := 0;
+    dup_exists boolean := false;
+BEGIN
+    SELECT * INTO f_record FROM public.forms WHERE id = NEW.form_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Form does not exist.';
+    END IF;
+
+    IF f_record.status <> 'published' AND NOT public.is_admin() THEN
+        RAISE EXCEPTION 'This form is not currently accepting responses.';
+    END IF;
+
+    IF f_record.starts_at IS NOT NULL AND now() < f_record.starts_at AND NOT public.is_admin() THEN
+        RAISE EXCEPTION 'This form has not opened yet.';
+    END IF;
+
+    IF f_record.ends_at IS NOT NULL AND now() > f_record.ends_at AND NOT public.is_admin() THEN
+        RAISE EXCEPTION 'This form has already closed.';
+    END IF;
+
+    IF NOT public.can_user_access_form(NEW.form_id) THEN
+        RAISE EXCEPTION 'You do not have permission to submit this form.';
+    END IF;
+
+    IF f_record.max_responses IS NOT NULL THEN
+        SELECT count(*) INTO current_cnt FROM public.form_submissions WHERE form_id = NEW.form_id;
+        IF current_cnt >= f_record.max_responses THEN
+            RAISE EXCEPTION 'This form has reached its maximum response limit.';
+        END IF;
+    END IF;
+
+    IF f_record.single_submission THEN
+        IF NEW.respondent_user_id IS NOT NULL THEN
+            SELECT EXISTS (
+                SELECT 1 FROM public.form_submissions
+                WHERE form_id = NEW.form_id AND respondent_user_id = NEW.respondent_user_id
+            ) INTO dup_exists;
+        ELSIF NEW.client_fingerprint IS NOT NULL AND length(trim(NEW.client_fingerprint)) > 0 THEN
+            SELECT EXISTS (
+                SELECT 1 FROM public.form_submissions
+                WHERE form_id = NEW.form_id AND client_fingerprint = NEW.client_fingerprint
+            ) INTO dup_exists;
+        END IF;
+
+        IF dup_exists THEN
+            RAISE EXCEPTION 'Only one submission per user is allowed for this form.';
+        END IF;
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_enforce_form_submission_rules ON public.form_submissions;
+CREATE TRIGGER trg_enforce_form_submission_rules
+    BEFORE INSERT ON public.form_submissions
+    FOR EACH ROW
+    EXECUTE FUNCTION public.enforce_form_submission_rules();
+
+-- 6. Enable Row Level Security
+ALTER TABLE public.forms ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.form_submissions ENABLE ROW LEVEL SECURITY;
+
+-- Policies for forms
+DROP POLICY IF EXISTS "Admins have full access to forms" ON public.forms;
+CREATE POLICY "Admins have full access to forms"
+    ON public.forms FOR ALL TO authenticated
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "Public and users can read published forms" ON public.forms;
+CREATE POLICY "Public and users can read published forms"
+    ON public.forms FOR SELECT TO anon, authenticated
+    USING (status = 'published');
+
+-- Policies for form_submissions
+DROP POLICY IF EXISTS "Admins can manage all form submissions" ON public.form_submissions;
+CREATE POLICY "Admins can manage all form submissions"
+    ON public.form_submissions FOR ALL TO authenticated
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "Respondents can insert allowed submissions" ON public.form_submissions;
+CREATE POLICY "Respondents can insert allowed submissions"
+    ON public.form_submissions FOR INSERT TO anon, authenticated
+    WITH CHECK (public.can_user_access_form(form_id));
+
+DROP POLICY IF EXISTS "Users can view their own submissions" ON public.form_submissions;
+CREATE POLICY "Users can view their own submissions"
+    ON public.form_submissions FOR SELECT TO authenticated
+    USING (respondent_user_id = auth.uid());
+
+DROP POLICY IF EXISTS "Users can update their own editable submissions" ON public.form_submissions;
+CREATE POLICY "Users can update their own editable submissions"
+    ON public.form_submissions FOR UPDATE TO authenticated
+    USING (
+        respondent_user_id = auth.uid()
+        AND EXISTS (
+            SELECT 1 FROM public.forms f
+            WHERE f.id = form_id AND f.allow_edit_after_submit = true AND f.status = 'published'
+        )
+    )
+    WITH CHECK (respondent_user_id = auth.uid());
+
+-- 7. Storage Bucket for Form File Uploads
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('form-uploads', 'form-uploads', true)
+ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "Anyone can upload form attachments" ON storage.objects;
+CREATE POLICY "Anyone can upload form attachments"
+    ON storage.objects FOR INSERT TO anon, authenticated
+    WITH CHECK (bucket_id = 'form-uploads');
+
+DROP POLICY IF EXISTS "Public read for form attachments" ON storage.objects;
+CREATE POLICY "Public read for form attachments"
+    ON storage.objects FOR SELECT TO anon, authenticated
+    USING (bucket_id = 'form-uploads');
+
+DROP POLICY IF EXISTS "Admins can delete form attachments" ON storage.objects;
+CREATE POLICY "Admins can delete form attachments"
+    ON storage.objects FOR DELETE TO authenticated
+    USING (bucket_id = 'form-uploads' AND public.is_admin());
+
+-- 8. Register Form Permissions in RBAC Catalog
+INSERT INTO public.permissions (id, name, category, description) VALUES
+('forms:view', 'View Forms', 'Forms', 'View created forms and share links'),
+('forms:create', 'Create Forms', 'Forms', 'Build and publish new dynamic forms'),
+('forms:edit', 'Edit Forms', 'Forms', 'Modify existing forms, fields, and access rules'),
+('forms:delete', 'Delete Forms', 'Forms', 'Delete forms permanently'),
+('forms:responses:view', 'View Form Responses', 'Forms', 'Inspect submissions and analytics per form'),
+('forms:responses:review', 'Review Form Responses', 'Forms', 'Approve or reject responses and add reviewer notes'),
+('forms:responses:export', 'Export Form Responses', 'Forms', 'Export form datasets to Excel, CSV, and printable PDF')
+ON CONFLICT (id) DO NOTHING;

@@ -231,3 +231,25 @@ test('ES256 JWKS verification and modern sb_secret_ header handling work securel
     );
 });
 
+test('Vercel serverless handler normalizes rewritten paths and serves /manifest JSON', async () => {
+    const vercelApp = require('../api/agent.js');
+    assert.equal(vercelApp.normalizeVercelAgentUrl('/api/agent?__agent_path=whoami'), '/whoami');
+    assert.equal(vercelApp.normalizeVercelAgentUrl('/api/agent?__agent_path=courses/CRS_1&track_id=trk_1'), '/courses/CRS_1?track_id=trk_1');
+    assert.equal(vercelApp.normalizeVercelAgentUrl('/api/agent/v1/manifest'), '/manifest');
+    assert.equal(vercelApp.normalizeVercelAgentUrl('/api/agent/v1'), '/');
+
+    const server = http.createServer(vercelApp);
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = server.address().port;
+    try {
+        const res = await fetch(`http://127.0.0.1:${port}/api/agent?__agent_path=manifest`);
+        assert.equal(res.status, 200);
+        const body = await res.json();
+        assert.equal(body.ok, true);
+        assert.equal(body.manifest.name, 'ZDC Curriculum Automation Agent API');
+    } finally {
+        await new Promise((resolve) => server.close(resolve));
+    }
+});
+
+

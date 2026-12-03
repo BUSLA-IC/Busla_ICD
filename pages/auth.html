@@ -429,6 +429,16 @@
             if (modeParam === 'signup') {
                 switchAuthMode('signup');
             }
+            const getSafeRedirectUrl = () => {
+                const raw = new URLSearchParams(window.location.search).get('redirect');
+                if (!raw) return null;
+                if (raw.startsWith('/') && !raw.startsWith('//')) {
+                    return raw;
+                }
+                return null;
+            };
+            window.__zdcSafeRedirectUrl = getSafeRedirectUrl();
+
             if (emailParam) {
                 switchAuthMode('signup');
                 const signupEmailInput = document.getElementById('signup-email');
@@ -440,6 +450,10 @@
                     try {
                         const { data: { session } } = await supabase.auth.getSession();
                         if (session?.user) {
+                            if (window.__zdcSafeRedirectUrl) {
+                                window.location.replace(window.__zdcSafeRedirectUrl);
+                                return;
+                            }
                             const { data: profile } = await supabase
                                 .from('profiles')
                                 .select('role')
@@ -560,7 +574,9 @@
                     'content manager', 'team reviewer', 'project reviewer', 'support'
                 ];
 
-                if (staticAdminRoles.includes(role) || dbAdminRoles.includes(role)) {
+                if (window.__zdcSafeRedirectUrl) {
+                    window.location.href = window.__zdcSafeRedirectUrl;
+                } else if (staticAdminRoles.includes(role) || dbAdminRoles.includes(role)) {
                     window.location.href = "../admin/html/admin-dash.html";
                 } else if (role === 'leader') {
                     window.location.href = "leader-dash.html";
@@ -653,7 +669,7 @@
                     if (emailDisplay) emailDisplay.innerText = document.getElementById('signup-email').value;
                     document.getElementById('success-modal').classList.remove('hidden');
                 } else {
-                    window.location.href = "student-dash.html";
+                    window.location.href = window.__zdcSafeRedirectUrl || "student-dash.html";
                 }
 
             } catch (error) {

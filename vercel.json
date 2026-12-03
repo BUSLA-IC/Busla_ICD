@@ -2,5 +2,15 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "buildCommand": "npm run build:css",
-  "outputDirectory": "."
+  "outputDirectory": ".",
+  "rewrites": [
+    {
+      "source": "/api/agent/v1",
+      "destination": "/api/agent"
+    },
+    {
+      "source": "/api/agent/v1/:path*",
+      "destination": "/api/agent?__agent_path=:path*"
+    }
+  ]
 }
