@@ -309,7 +309,7 @@
                     <div class="w-7 h-7 rounded-lg bg-teal-500/10 flex items-center justify-center text-teal-400 text-xs">
                         <i class="fas fa-users"></i>
                     </div>
-                    <span class="text-xs sm:text-sm font-bold">About, Vision &amp; Board</span>
+                    <span class="text-xs sm:text-sm font-bold">About &amp; Vision</span>
                 </span>
                 <i class="fas fa-chevron-right text-[10px] text-gray-500 group-hover:text-teal-400 transition-colors"></i>
             </a>
@@ -366,7 +366,7 @@
                         id="home-community-tabs"
                         role="tablist"
                         aria-label="ZDC community overview tabs"
-                        class="zdc-tab-rail zdc-tab-rail--4"
+                        class="zdc-tab-rail zdc-tab-rail--3"
                     >
                         <span class="zdc-tab-indicator" data-tab-indicator aria-hidden="true"></span>
                         <button
@@ -392,18 +392,6 @@
                         >
                             <i class="fas fa-compass" aria-hidden="true"></i>
                             <span>Vision</span>
-                        </button>
-                        <button
-                            type="button"
-                            role="tab"
-                            id="stage-tab-board"
-                            aria-controls="home-board"
-                            aria-selected="false"
-                            data-tab-target="home-board"
-                            class="zdc-tab-btn"
-                        >
-                            <i class="fas fa-users" aria-hidden="true"></i>
-                            <span>Board</span>
                         </button>
                         <button
                             type="button"
@@ -513,37 +501,10 @@
                     <div id="home-values-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"></div>
                 </section>
 
-                <!-- 03. Executive Board -->
-                <section id="home-board" role="tabpanel" aria-labelledby="stage-tab-board" hidden class="hidden space-y-8">
-                    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-                        <div class="max-w-xl space-y-2">
-                            <span class="text-xs font-mono text-b-muted block">03 · Leadership</span>
-                            <h2 id="home-board-heading" class="text-3xl sm:text-4xl font-extrabold font-display text-white tracking-tight">
-                                Executive Board
-                            </h2>
-                            <p class="text-sm sm:text-base text-b-muted leading-relaxed">
-                                Meet the engineers and student chairs leading ZDC's technical curriculum, data architecture, and squad mentorship.
-                            </p>
-                        </div>
-
-                        <div id="home-board-filters" class="flex flex-wrap lg:flex-nowrap items-center gap-2 shrink-0" role="group" aria-label="Filter Executive Board by department"></div>
-                    </div>
-
-                    <div id="home-board-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
-
-                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-4 border-t border-b-border text-xs sm:text-sm text-b-muted">
-                        <span>Looking for our full contributor roster and 30+ academic advisors &amp; industry mentors?</span>
-                        <a href="pages/about.html#advisors" class="inline-flex items-center gap-2 font-semibold text-b-primary hover:text-white transition-colors whitespace-nowrap shrink-0">
-                            <span>View Full Directory &amp; Advisors</span>
-                            <i class="fas fa-arrow-right text-[11px]" aria-hidden="true"></i>
-                        </a>
-                    </div>
-                </section>
-
-                <!-- 04. Engineering Committees -->
+                <!-- 03. Engineering Committees -->
                 <section id="home-committees" role="tabpanel" aria-labelledby="stage-tab-committees" hidden class="hidden space-y-8">
                     <div class="max-w-2xl space-y-2">
-                        <span class="text-xs font-mono text-b-muted block">04 · Organization</span>
+                        <span class="text-xs font-mono text-b-muted block">03 · Organization</span>
                         <h2 id="home-committees-heading" class="text-3xl sm:text-4xl font-extrabold font-display text-white tracking-tight">
                             Committees &amp; Working Groups
                         </h2>
@@ -1852,7 +1813,6 @@
             const homeSectionAnchors = new Set([
                 '#home-about',
                 '#home-vision',
-                '#home-board',
                 '#home-committees',
                 '#home-cta'
             ]);

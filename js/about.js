@@ -257,7 +257,7 @@ function initMobileMenu() {
 }
 
 function setupAboutTabs() {
-    const tabIds = ['about-overview', 'vision', 'board', 'committees', 'contributors', 'advisors'];
+    const tabIds = ['about-overview', 'vision', 'committees'];
     aboutTabsController = initSectionTabs({
         tabIds,
         railSelectors: ['#about-section-tabs'],
@@ -299,12 +299,18 @@ async function initPage() {
             missionEl: document.getElementById('about-mission-card'),
             valuesEl: document.getElementById('about-values-grid')
         }, aboutData);
-        renderBoardSection();
+        if (document.getElementById('about-board-grid')) {
+            renderBoardSection();
+        }
         renderCommitteesGrid(document.getElementById('about-committees-grid'), aboutData.committees || []);
-        renderContributorsSection();
-        populateExpertsRoleFilter();
-        bindExpertFilters();
-        renderExpertsSection();
+        if (document.getElementById('contributors-container')) {
+            renderContributorsSection();
+        }
+        if (document.getElementById('experts-container')) {
+            populateExpertsRoleFilter();
+            bindExpertFilters();
+            renderExpertsSection();
+        }
         aboutTabsController?.reposition();
     } catch (error) {
         console.error('Failed to fetch about data:', error);

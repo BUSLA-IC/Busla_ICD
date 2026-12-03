@@ -77,7 +77,7 @@ function renderAboutCopy(data) {
 
 function setupHomeTabs() {
     homeTabsController = initSectionTabs({
-        tabIds: ['home-about', 'home-vision', 'home-board', 'home-committees'],
+        tabIds: ['home-about', 'home-vision', 'home-committees'],
         railSelectors: ['#home-community-tabs'],
         defaultTabId: 'home-about',
         scrollTargetSelector: '#home-community-stage',
@@ -98,8 +98,8 @@ export async function initHomeCommunitySections() {
     initCircuitBackdrop();
     initMobileDock();
 
-    const boardGrid = document.getElementById('home-board-grid');
-    if (!boardGrid) return;
+    const stage = document.getElementById('home-community-stage');
+    if (!stage) return;
 
     setupHomeTabs();
 
@@ -127,19 +127,13 @@ export async function initHomeCommunitySections() {
             valuesEl: document.getElementById('home-values-grid')
         }, cachedAboutData);
 
-        updateBoardSection();
+        if (document.getElementById('home-board-grid')) {
+            updateBoardSection();
+        }
         renderCommitteesGrid(document.getElementById('home-committees-grid'), cachedAboutData.committees || []);
         homeTabsController?.reposition();
     } catch (error) {
         console.error('Error initializing ZDC community sections:', error);
-        if (boardGrid) {
-            boardGrid.innerHTML = `
-                <div class="col-span-full bg-b-surface border border-b-border rounded-2xl p-8 text-center">
-                    <p class="text-sm font-semibold text-white mb-1">Unable to load community directory</p>
-                    <p class="text-xs text-b-muted">Please refresh the page to try again.</p>
-                </div>
-            `;
-        }
     }
 }
 

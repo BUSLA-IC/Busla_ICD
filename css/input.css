@@ -221,14 +221,7 @@ img[src*="ui-avatars.com"]:not([src*="background=222222"]) {
 }
 
 @media (max-width: 639px) {
-  .zdc-tab-rail--4 {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    width: 100%;
-    gap: 0.1875rem;
-    padding: 0.25rem;
-  }
-
+  .zdc-tab-rail--3,
   .zdc-tab-rail--6 {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -237,6 +230,15 @@ img[src*="ui-avatars.com"]:not([src*="background=222222"]) {
     padding: 0.3125rem;
   }
 
+  .zdc-tab-rail--4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+    gap: 0.1875rem;
+    padding: 0.25rem;
+  }
+
+  .zdc-tab-rail--3 .zdc-tab-btn,
   .zdc-tab-rail--4 .zdc-tab-btn,
   .zdc-tab-rail--6 .zdc-tab-btn {
     width: 100%;
@@ -247,6 +249,7 @@ img[src*="ui-avatars.com"]:not([src*="background=222222"]) {
     font-size: 0.72rem;
   }
 
+  .zdc-tab-rail--3 .zdc-tab-btn i,
   .zdc-tab-rail--4 .zdc-tab-btn i,
   .zdc-tab-rail--6 .zdc-tab-btn i {
     font-size: 0.68rem;

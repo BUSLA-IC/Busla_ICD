@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>About ZDC | Vision, Mission & Executive Board — Zagazig Digital Community</title>
-    <meta name="description" content="Explore ZDC (Zagazig Digital Community): our mission, vision, core values, Executive Board, engineering committees, and academic advisors in Digital IC Design.">
-    <link rel="stylesheet" href="../css/tailwind.min.css?v=2.7.0">
+    <title>About ZDC | Vision, Mission & Technical Tracks — Zagazig Digital Community</title>
+    <meta name="description" content="Explore ZDC (Zagazig Digital Community): our mission, vision, core values, and engineering committees in Digital IC Design.">
+    <link rel="stylesheet" href="../css/tailwind.min.css?v=2.8.0">
     <script src="../js/custom-dialogs.js"></script>
-    <link rel="icon" type="image/png" href="../assets/icons/zdc-icon-192.png">
-    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" href="../assets/icons/zdc-icon-192.png?v=2.8.0">
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png?v=2.8.0">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -126,7 +126,7 @@
                     id="about-section-tabs"
                     role="tablist"
                     aria-label="About ZDC sections"
-                    class="zdc-tab-rail zdc-tab-rail--6"
+                    class="zdc-tab-rail zdc-tab-rail--3"
                 >
                     <span class="zdc-tab-indicator" data-tab-indicator aria-hidden="true"></span>
                     <button
@@ -156,18 +156,6 @@
                     <button
                         type="button"
                         role="tab"
-                        id="about-tab-board"
-                        aria-controls="board"
-                        aria-selected="false"
-                        data-tab-target="board"
-                        class="zdc-tab-btn"
-                    >
-                        <i class="fas fa-users" aria-hidden="true"></i>
-                        <span>Board</span>
-                    </button>
-                    <button
-                        type="button"
-                        role="tab"
                         id="about-tab-committees"
                         aria-controls="committees"
                         aria-selected="false"
@@ -176,30 +164,6 @@
                     >
                         <i class="fas fa-sitemap" aria-hidden="true"></i>
                         <span>Teams</span>
-                    </button>
-                    <button
-                        type="button"
-                        role="tab"
-                        id="about-tab-contributors"
-                        aria-controls="contributors"
-                        aria-selected="false"
-                        data-tab-target="contributors"
-                        class="zdc-tab-btn"
-                    >
-                        <i class="fas fa-code-branch" aria-hidden="true"></i>
-                        <span>Contributors</span>
-                    </button>
-                    <button
-                        type="button"
-                        role="tab"
-                        id="about-tab-advisors"
-                        aria-controls="advisors"
-                        aria-selected="false"
-                        data-tab-target="advisors"
-                        class="zdc-tab-btn"
-                    >
-                        <i class="fas fa-graduation-cap" aria-hidden="true"></i>
-                        <span>Mentors</span>
                     </button>
                 </div>
             </div>
@@ -311,29 +275,10 @@
             <div id="about-values-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"></div>
         </section>
 
-        <!-- 03. Executive Board -->
-        <section id="board" role="tabpanel" aria-labelledby="about-tab-board" hidden class="hidden space-y-8">
-            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-                <div class="max-w-xl">
-                    <span class="text-xs font-mono text-b-muted block mb-2">02 · Leadership</span>
-                    <h2 id="board-heading" class="text-3xl sm:text-4xl font-extrabold font-display text-white tracking-tight">
-                        Executive Board
-                    </h2>
-                    <p class="text-sm sm:text-base text-b-muted mt-2 leading-relaxed">
-                        The student leaders and technical chairs stewarding ZDC's curriculum, architecture, and squad operations.
-                    </p>
-                </div>
-
-                <div id="about-board-filters" class="flex flex-wrap lg:flex-nowrap items-center gap-2 shrink-0" role="group" aria-label="Filter Executive Board by department"></div>
-            </div>
-
-            <div id="about-board-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
-        </section>
-
-        <!-- 04. Engineering Committees -->
+        <!-- 03. Engineering Committees -->
         <section id="committees" role="tabpanel" aria-labelledby="about-tab-committees" hidden class="hidden space-y-8">
             <div class="max-w-2xl">
-                <span class="text-xs font-mono text-b-muted block mb-2">03 · Organization</span>
+                <span class="text-xs font-mono text-b-muted block mb-2">02 · Organization</span>
                 <h2 id="committees-heading" class="text-3xl sm:text-4xl font-extrabold font-display text-white tracking-tight">
                     Committees &amp; Technical Tracks
                 </h2>
@@ -343,72 +288,6 @@
             </div>
 
             <div id="about-committees-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
-        </section>
-
-        <!-- 05. Founding Team & Core Contributors -->
-        <section id="contributors" role="tabpanel" aria-labelledby="about-tab-contributors" hidden class="hidden space-y-8">
-            <div class="max-w-2xl">
-                <span class="text-xs font-mono text-b-muted block mb-2">04 · Founding Contributors</span>
-                <h2 id="contributors-heading" class="text-3xl sm:text-4xl font-extrabold font-display text-white tracking-tight">
-                    Core Team &amp; Contributors
-                </h2>
-                <p class="text-sm sm:text-base text-b-muted mt-2 leading-relaxed">
-                    The engineers who authored the initial study drives, structured the datasets, and built the ZDC platform.
-                </p>
-            </div>
-
-            <div id="contributors-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
-        </section>
-
-        <!-- 06. Professors, Advisors & Industry Mentors -->
-        <section id="advisors" role="tabpanel" aria-labelledby="about-tab-advisors" hidden class="hidden space-y-6">
-            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-                <div class="max-w-2xl">
-                    <span class="text-xs font-mono text-b-muted block mb-2">05 · Academic &amp; Industry Gratitude</span>
-                    <h2 id="advisors-heading" class="text-3xl sm:text-4xl font-extrabold font-display text-white tracking-tight">
-                        Professors, Advisors &amp; Mentors
-                    </h2>
-                    <p class="text-sm sm:text-base text-b-muted mt-2 leading-relaxed">
-                        Educators, authors, and practicing engineers whose public lectures and open resources power our learning tracks.
-                    </p>
-                </div>
-
-                <div class="text-xs font-mono text-b-muted tabular-nums">
-                    Showing <span id="experts-showing-count" class="text-white font-bold">0</span> educators &amp; mentors
-                </div>
-            </div>
-
-            <!-- Search & Role Filter Toolbar -->
-            <div class="bg-b-surface/35 backdrop-blur-[2px] border border-b-border/80 rounded-2xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                <div class="relative flex-1">
-                    <label for="experts-search-input" class="sr-only">Search professors and mentors</label>
-                    <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-b-muted text-xs" aria-hidden="true"></i>
-                    <input
-                        type="search"
-                        id="experts-search-input"
-                        placeholder="Search by name, university, or topic (e.g., VLSI, Razavi, Verification)..."
-                        class="w-full bg-b-bg border border-b-border focus:border-b-primary rounded-xl pl-9 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder:text-b-dim outline-none transition-colors"
-                    >
-                </div>
-                <div class="sm:w-56">
-                    <label for="experts-role-filter" class="sr-only">Filter by role</label>
-                    <select
-                        id="experts-role-filter"
-                        class="w-full bg-b-bg border border-b-border focus:border-b-primary rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white outline-none cursor-pointer"
-                    >
-                        <option value="all">All Roles</option>
-                    </select>
-                </div>
-                <button
-                    id="experts-reset-btn"
-                    type="button"
-                    class="px-4 py-2.5 rounded-xl bg-b-surface-card hover:bg-b-border border border-b-border text-xs font-semibold text-b-text transition-colors whitespace-nowrap shrink-0"
-                >
-                    Reset
-                </button>
-            </div>
-
-            <div id="experts-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
         </section>
         </div>
 
