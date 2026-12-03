@@ -76,6 +76,7 @@ export function initCircuitBackdrop() {
     const container = document.createElement('div');
     container.id = 'zdc-circuit-backdrop';
     container.className = 'zdc-circuit-backdrop';
+    container.style.cssText = 'position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;';
     container.setAttribute('aria-hidden', 'true');
 
     container.innerHTML = `

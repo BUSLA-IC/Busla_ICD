@@ -192,9 +192,8 @@
   color: #0D0D0D !important;
 }
 
-/* Enforce strict monochrome on raster brand logo assets and any legacy ui-avatars */
-img[src*="logo.png"],
-img[src*="zdc-icon"] {
+/* Enforce strict monochrome on legacy raster logo assets and ui-avatars */
+img[src*="logo.png"] {
   filter: grayscale(100%) contrast(1.15) brightness(1.12) !important;
 }
 
@@ -580,7 +579,7 @@ img[src*="ui-avatars.com"]:not([src*="background=222222"]) {
   object-fit: contain;
   pointer-events: none;
   transform: scale(1.28);
-  filter: grayscale(100%) brightness(1.55) contrast(1.5) !important;
+  filter: brightness(1.18) contrast(1.12);
   mix-blend-mode: lighten;
   transition:
     opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),

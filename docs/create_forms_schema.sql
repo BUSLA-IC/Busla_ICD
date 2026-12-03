@@ -56,7 +56,7 @@ CREATE INDEX IF NOT EXISTS idx_form_submissions_user_id ON public.form_submissio
 CREATE INDEX IF NOT EXISTS idx_form_submissions_status ON public.form_submissions(review_status);
 CREATE INDEX IF NOT EXISTS idx_form_submissions_submitted_at ON public.form_submissions(submitted_at DESC);
 
--- 3. Helper Function: Check if current user has an allowed role for a form
+-- 3. Helper Function: Check if current user (or anonymous guest) is permitted to submit a form
 CREATE OR REPLACE FUNCTION public.can_user_access_form(target_form_id uuid)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -66,8 +66,11 @@ SET search_path = public
 AS $$
 DECLARE
     f_record record;
+    f_mode text;
     u_role text;
-    is_adm boolean;
+    is_adm boolean := false;
+    has_role_match boolean := false;
+    allows_admin boolean := false;
 BEGIN
     SELECT status, access_mode, allowed_roles INTO f_record
     FROM public.forms
@@ -77,40 +80,80 @@ BEGIN
         RETURN false;
     END IF;
 
-    IF public.is_admin() THEN
-        RETURN true;
-    END IF;
-
     IF f_record.status <> 'published' THEN
         RETURN false;
     END IF;
 
-    IF f_record.access_mode = 'public' THEN
+    f_mode := lower(trim(coalesce(f_record.access_mode, 'public')));
+
+    -- Public: Anyone with the link (guests and signed-in users) can submit
+    IF f_mode = 'public' THEN
         RETURN true;
     END IF;
 
+    -- All other modes require a signed-in ZDC account
     IF auth.uid() IS NULL THEN
         RETURN false;
     END IF;
 
-    IF f_record.access_mode = 'authenticated' THEN
+    -- Authenticated: Any signed-in ZDC user (student, leader, admin, staff) can submit
+    IF f_mode = 'authenticated' THEN
         RETURN true;
     END IF;
 
-    SELECT lower(coalesce(role, 'student')) INTO u_role
-    FROM public.profiles
-    WHERE id = auth.uid();
+    -- Roles: Strictly enforce the selected allowed_roles list
+    IF f_mode = 'roles' THEN
+        IF f_record.allowed_roles IS NULL OR array_length(f_record.allowed_roles, 1) IS NULL THEN
+            RETURN false;
+        END IF;
 
-    u_role := coalesce(u_role, 'student');
-    is_adm := u_role IN ('owner', 'master admin', 'admin', 'leader supervisor', 'content manager', 'team reviewer', 'project reviewer', 'support');
+        SELECT lower(trim(coalesce(role, 'student'))) INTO u_role
+        FROM public.profiles
+        WHERE id = auth.uid();
 
-    IF 'admin' = ANY(f_record.allowed_roles) AND is_adm THEN
-        RETURN true;
+        u_role := coalesce(nullif(u_role, ''), 'student');
+
+        -- Exact role match (case-insensitive)
+        SELECT EXISTS (
+            SELECT 1
+            FROM unnest(f_record.allowed_roles) AS allowed_r
+            WHERE lower(trim(allowed_r)) = u_role
+        ) INTO has_role_match;
+
+        IF has_role_match THEN
+            RETURN true;
+        END IF;
+
+        -- Group match when 'admin' is in allowed_roles (matches built-in & custom admin_roles)
+        SELECT EXISTS (
+            SELECT 1
+            FROM unnest(f_record.allowed_roles) AS allowed_r
+            WHERE lower(trim(allowed_r)) = 'admin'
+        ) INTO allows_admin;
+
+        IF allows_admin THEN
+            is_adm := u_role IN (
+                'owner', 'master admin', 'admin', 'leader supervisor',
+                'content manager', 'team reviewer', 'project reviewer', 'support'
+            );
+
+            IF NOT is_adm THEN
+                SELECT EXISTS (
+                    SELECT 1 FROM public.admin_roles WHERE lower(trim(name)) = u_role
+                ) INTO is_adm;
+            END IF;
+
+            RETURN is_adm;
+        END IF;
+
+        RETURN false;
     END IF;
 
-    RETURN u_role = ANY(f_record.allowed_roles);
+    RETURN false;
 END;
 $$;
+
+GRANT EXECUTE ON FUNCTION public.can_user_access_form(uuid) TO anon, authenticated;
 
 -- 4. RPC for Public/Authenticated Form Runner Quota, Duplicate & Editable Response Check
 CREATE OR REPLACE FUNCTION public.get_form_submission_meta(target_form_id uuid, client_fp text DEFAULT NULL)
@@ -255,21 +298,36 @@ DECLARE
     f_record record;
     current_cnt integer := 0;
     dup_exists boolean := false;
+    resolved_role text := 'guest';
 BEGIN
     SELECT * INTO f_record FROM public.forms WHERE id = NEW.form_id;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Form does not exist.';
     END IF;
 
-    IF f_record.status <> 'published' AND NOT public.is_admin() THEN
+    -- Derive identity and review state strictly on the server so clients cannot spoof user ID, role, or approval status
+    NEW.respondent_user_id := auth.uid();
+    IF auth.uid() IS NOT NULL THEN
+        SELECT lower(trim(coalesce(role, 'student'))) INTO resolved_role
+        FROM public.profiles
+        WHERE id = auth.uid();
+        NEW.respondent_role := coalesce(nullif(resolved_role, ''), 'student');
+    ELSE
+        NEW.respondent_role := 'guest';
+    END IF;
+    NEW.review_status := 'pending';
+    NEW.reviewed_by := NULL;
+    NEW.reviewed_at := NULL;
+
+    IF f_record.status <> 'published' THEN
         RAISE EXCEPTION 'This form is not currently accepting responses.';
     END IF;
 
-    IF f_record.starts_at IS NOT NULL AND now() < f_record.starts_at AND NOT public.is_admin() THEN
+    IF f_record.starts_at IS NOT NULL AND now() < f_record.starts_at THEN
         RAISE EXCEPTION 'This form has not opened yet.';
     END IF;
 
-    IF f_record.ends_at IS NOT NULL AND now() > f_record.ends_at AND NOT public.is_admin() THEN
+    IF f_record.ends_at IS NOT NULL AND now() > f_record.ends_at THEN
         RAISE EXCEPTION 'This form has already closed.';
     END IF;
 
@@ -311,6 +369,11 @@ CREATE TRIGGER trg_enforce_form_submission_rules
     BEFORE INSERT ON public.form_submissions
     FOR EACH ROW
     EXECUTE FUNCTION public.enforce_form_submission_rules();
+
+-- Explicit table grants so anon & authenticated can read forms and submit responses under RLS
+GRANT SELECT ON public.forms TO anon, authenticated;
+GRANT INSERT ON public.form_submissions TO anon, authenticated;
+GRANT SELECT, UPDATE ON public.form_submissions TO authenticated;
 
 -- 6. Enable Row Level Security
 ALTER TABLE public.forms ENABLE ROW LEVEL SECURITY;

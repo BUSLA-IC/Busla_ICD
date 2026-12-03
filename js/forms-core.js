@@ -16,7 +16,9 @@ export const ADMIN_ROLE_NAMES = [
 export const FORM_STATUSES = ['draft', 'published', 'closed', 'archived'];
 export const ACCESS_MODES = ['public', 'authenticated', 'roles'];
 export const REVIEW_STATUSES = ['pending', 'accepted', 'rejected'];
-export const ZDC_DEFAULT_ICON_PATH = '/assets/icons/zdc-icon-192.png';
+export const ZDC_DEFAULT_ICON_PATH = (typeof window !== 'undefined' && import.meta?.url)
+    ? new URL('../assets/icons/zdc-icon-192.png?v=2.8.0', import.meta.url).href
+    : 'assets/icons/zdc-icon-192.png';
 
 export const PRESET_FORM_ICONS = [
     { id: 'fa-clipboard-list', label: 'Clipboard' },
@@ -157,6 +159,56 @@ export function escapeHtml(value) {
 export function generateId(prefix = 'id') {
     const rand = Math.random().toString(36).slice(2, 8);
     return `${prefix}_${Date.now().toString(36)}_${rand}`;
+}
+
+export function generateSubmissionUuid() {
+    if (typeof globalThis !== 'undefined' && globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') {
+        return globalThis.crypto.randomUUID();
+    }
+    // RFC-4122 v4 fallback for environments without crypto.randomUUID
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+        const r = Math.floor(Math.random() * 16);
+        const v = c === 'x' ? r : ((r & 0x3) | 0x8);
+        return v.toString(16);
+    });
+}
+
+export function formatSubmissionError(err, form = null, userContext = {}) {
+    const raw = String(err?.message || err?.details || err || '').trim();
+    const lower = raw.toLowerCase();
+    const mode = String(form?.access_mode || 'public').toLowerCase().trim();
+    const isAuth = Boolean(userContext?.isAuthenticated);
+
+    if (lower.includes('row-level security') || lower.includes('permission denied') || lower.includes('do not have permission')) {
+        if (mode === 'authenticated' && !isAuth) {
+            return 'This form requires a signed-in ZDC account. Please sign in and try submitting again.';
+        }
+        if (mode === 'roles') {
+            if (!isAuth) {
+                return 'This form is restricted to specific ZDC roles. Please sign in with an authorized account.';
+            }
+            const allowedLabel = Array.isArray(form?.allowed_roles) && form.allowed_roles.length > 0
+                ? form.allowed_roles.map((r) => String(r).charAt(0).toUpperCase() + String(r).slice(1)).join(', ')
+                : 'authorized roles';
+            return `Your account role (${userContext?.role || 'student'}) is not permitted to submit this form. Allowed roles: ${allowedLabel}.`;
+        }
+        return 'Submission was blocked by form access rules. Please refresh the page and try again.';
+    }
+
+    if (lower.includes('only one submission')) {
+        return 'You have already submitted a response. This form allows only one response per person.';
+    }
+    if (lower.includes('maximum response limit')) {
+        return 'This form has reached its maximum response limit and is no longer accepting submissions.';
+    }
+    if (lower.includes('not opened yet')) {
+        return 'This form is not open for submissions yet.';
+    }
+    if (lower.includes('already closed') || lower.includes('not currently accepting')) {
+        return 'This form is currently closed and is no longer accepting responses.';
+    }
+
+    return raw || 'Could not submit your response. Please try again.';
 }
 
 export function slugifyFormTitle(title) {
@@ -781,7 +833,7 @@ export function evaluateFormAccess(form, userContext = {}, stats = {}, now = new
             }
         }
 
-        const mode = form.access_mode || 'public';
+        const mode = String(form.access_mode || 'public').toLowerCase().trim();
         if (mode === 'authenticated') {
             if (!userContext?.isAuthenticated) {
                 return {

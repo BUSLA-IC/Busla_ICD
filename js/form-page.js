@@ -7,7 +7,9 @@ import {
     sanitizeSlug,
     normalizeFormSchema,
     evaluateFormAccess,
-    isAdminRole
+    isAdminRole,
+    generateSubmissionUuid,
+    formatSubmissionError
 } from './forms-core.js';
 import { mountFormRenderer, renderFormHeaderBrandMarkup } from './form-renderer.js';
 
@@ -528,7 +530,9 @@ async function initFormPage() {
                                 })
                                 .eq('id', savedSubmissionId);
                             if (updErr) {
-                                showPageToast(updErr.message || 'Could not update response.', 'error');
+                                const friendly = formatSubmissionError(updErr, form, userContext);
+                                showPageToast(friendly, 'error');
+                                updErr.friendlyMessage = friendly;
                                 throw updErr;
                             }
                         }
@@ -545,11 +549,25 @@ async function initFormPage() {
                         return { submissionId: savedSubmissionId, updated: true };
                     }
 
+                    // Re-verify live access rules before sending the insert
+                    const liveAccess = evaluateFormAccess(form, userContext, meta, new Date(), { customAdminRoles });
+                    if (!liveAccess.allowed && liveAccess.reason !== 'already_submitted_editable') {
+                        const accessErr = new Error(liveAccess.message || 'You do not have permission to submit this form.');
+                        accessErr.friendlyMessage = accessErr.message;
+                        showPageToast(accessErr.message, 'error');
+                        throw accessErr;
+                    }
+
+                    // Pre-generate UUID so we can use Prefer: return=minimal (no .select('id'))
+                    // Calling .select('id') forces PostgreSQL RETURNING which requires a SELECT RLS policy,
+                    // intentionally absent for anonymous guests on form_submissions.
+                    const newSubmissionId = generateSubmissionUuid();
                     const submissionPayload = {
+                        id: newSubmissionId,
                         form_id: form.id,
                         schema_version: form.schema_version || 1,
                         respondent_user_id: session?.user?.id || null,
-                        respondent_role: userProfile?.role || 'guest',
+                        respondent_role: session?.user ? (userProfile?.role || 'student') : 'guest',
                         respondent_name: rName,
                         respondent_email: rEmail,
                         client_fingerprint: fp,
@@ -558,17 +576,18 @@ async function initFormPage() {
                         review_status: 'pending'
                     };
 
-                    const { data: insertedRows, error: insertErr } = await supabase
+                    const { error: insertErr } = await supabase
                         .from('form_submissions')
-                        .insert([submissionPayload])
-                        .select('id');
+                        .insert([submissionPayload]);
 
                     if (insertErr) {
-                        showPageToast(insertErr.message || 'Could not submit response.', 'error');
+                        const friendly = formatSubmissionError(insertErr, form, userContext);
+                        showPageToast(friendly, 'error');
+                        insertErr.friendlyMessage = friendly;
                         throw insertErr;
                     }
 
-                    savedSubmissionId = insertedRows?.[0]?.id || savedSubmissionId || `local_${Date.now()}`;
+                    savedSubmissionId = newSubmissionId;
                     meta.already_submitted = true;
                     meta.existing_submission_id = savedSubmissionId;
                     meta.existing_answers = finalAnswers;
@@ -583,11 +602,15 @@ async function initFormPage() {
                     });
 
                     if (form.notify_on_submit) {
-                        await supabase.from('system_notifications').insert([{
-                            title: `New Response: ${form.title}`,
-                            content: `${rName || 'A respondent'} (${userProfile?.role || 'guest'}) submitted a response to "${form.title}".`,
-                            type: 'info'
-                        }]);
+                        try {
+                            await supabase.from('system_notifications').insert([{
+                                title: `New Response: ${form.title}`,
+                                content: `${rName || 'A respondent'} (${session?.user ? (userProfile?.role || 'student') : 'guest'}) submitted a response to "${form.title}".`,
+                                type: 'info'
+                            }]);
+                        } catch (notifErr) {
+                            console.warn('Non-blocking form notification skipped:', notifErr);
+                        }
                     }
 
                     showPageToast('Response submitted successfully!', 'success');

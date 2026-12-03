@@ -21,8 +21,8 @@ export function renderFormHeaderBrandMarkup(header = {}) {
     let iconHtml = '';
     if (iconMode === 'zdc') {
         iconHtml = `
-            <div class="w-14 h-14 rounded-2xl bg-[#0D0D0D] border border-[#2E2E2E] p-2 flex items-center justify-center shrink-0 shadow-lg" data-form-header-icon="zdc">
-                <img src="${ZDC_DEFAULT_ICON_PATH}" alt="ZDC Official Emblem" class="w-full h-full object-contain">
+            <div class="w-14 h-14 rounded-2xl bg-[#0D0D0D] border border-[#2E2E2E] overflow-hidden flex items-center justify-center shrink-0 shadow-lg" data-form-header-icon="zdc">
+                <img src="${ZDC_DEFAULT_ICON_PATH}" alt="ZDC Official Emblem" class="w-full h-full object-cover rounded-2xl" referrerpolicy="no-referrer">
             </div>
         `;
     } else if (iconMode === 'fontawesome') {
@@ -35,7 +35,7 @@ export function renderFormHeaderBrandMarkup(header = {}) {
     } else if (iconMode === 'custom' && iconValue) {
         iconHtml = `
             <div class="w-14 h-14 rounded-2xl bg-[#0D0D0D] border border-[#2E2E2E] overflow-hidden flex items-center justify-center shrink-0 shadow-lg" data-form-header-icon="custom">
-                <img src="${escapeHtml(iconValue)}" alt="Form Icon" class="w-full h-full object-cover">
+                <img src="${escapeHtml(iconValue)}" alt="Form Icon" class="w-full h-full object-cover rounded-2xl" referrerpolicy="no-referrer">
             </div>
         `;
     }
@@ -73,6 +73,7 @@ export function mountFormRenderer(container, {
         answers: { ...initialAnswers },
         pendingFiles: {}, // fieldId -> File
         errors: {},
+        submitError: null,
         submitting: false,
         submitted: false,
         isEditing: Boolean(isEditingExisting),
@@ -255,6 +256,13 @@ export function mountFormRenderer(container, {
                     <div id="zdc-runner-fields" class="space-y-6">
                         ${section.fields.map((fld) => renderFieldWrapper(fld)).join('')}
                     </div>
+
+                    ${state.submitError ? `
+                        <div class="p-3.5 rounded-xl bg-[#DC2626]/10 border border-[#DC2626]/40 text-xs text-[#FCA5A5] flex items-start gap-2.5" role="alert" data-form-submit-error>
+                            <i class="fas fa-exclamation-circle text-[#DC2626] mt-0.5 shrink-0"></i>
+                            <span>${escapeHtml(state.submitError)}</span>
+                        </div>
+                    ` : ''}
 
                     <div class="pt-6 border-t border-[#2E2E2E] flex items-center justify-between gap-3">
                         <div>
@@ -667,6 +675,7 @@ export function mountFormRenderer(container, {
         }
 
         if (typeof onSubmit === 'function') {
+            state.submitError = null;
             state.submitting = true;
             render();
             try {
@@ -683,9 +692,12 @@ export function mountFormRenderer(container, {
                     state.submissionCount += 1;
                 }
                 state.submitted = true;
+                state.submitError = null;
             } catch (err) {
                 state.submitting = false;
-                throw err;
+                state.submitError = err?.friendlyMessage || err?.message || 'Could not submit your response. Please try again.';
+                render();
+                return;
             }
             state.submitting = false;
             render();

@@ -16,7 +16,9 @@ import {
     validateFormDraft,
     filterSubmissions,
     computeQuestionAnalytics,
-    buildExportDataset
+    buildExportDataset,
+    generateSubmissionUuid,
+    formatSubmissionError
 } from './forms-core.js';
 
 test('slugifyFormTitle and sanitizeSlug produce clean URL-safe slugs', () => {
@@ -365,3 +367,83 @@ test('filterSubmissions, computeQuestionAnalytics, and buildExportDataset aggreg
     // CSV formula injection must be neutralized with leading single quote inside quotes
     assert.match(exported.csvWithBom, /"'=cmd\(\)"/);
 });
+
+test('evaluateFormAccess strictly enforces public, authenticated, and specific role access modes', () => {
+    const now = new Date('2026-12-03T12:00:00.000Z');
+    const published = {
+        id: 'f-access',
+        status: 'published',
+        single_submission: false,
+        allow_edit_after_submit: false,
+        max_responses: null,
+        starts_at: null,
+        ends_at: null
+    };
+
+    // 1. Public mode: guests AND all signed-in roles are allowed
+    const publicForm = { ...published, access_mode: 'public', allowed_roles: [] };
+    assert.equal(evaluateFormAccess(publicForm, { isAuthenticated: false, role: 'guest' }, {}, now).allowed, true);
+    assert.equal(evaluateFormAccess(publicForm, { isAuthenticated: true, role: 'student' }, {}, now).allowed, true);
+    assert.equal(evaluateFormAccess(publicForm, { isAuthenticated: true, role: 'leader' }, {}, now).allowed, true);
+    assert.equal(evaluateFormAccess(publicForm, { isAuthenticated: true, role: 'admin' }, {}, now).allowed, true);
+
+    // 2. Authenticated mode: guests MUST sign in; any signed-in role is allowed
+    const authForm = { ...published, access_mode: 'authenticated', allowed_roles: [] };
+    const guestOnAuth = evaluateFormAccess(authForm, { isAuthenticated: false, role: 'guest' }, {}, now);
+    assert.equal(guestOnAuth.allowed, false);
+    assert.equal(guestOnAuth.reason, 'login_required');
+    assert.equal(evaluateFormAccess(authForm, { isAuthenticated: true, role: 'student' }, {}, now).allowed, true);
+    assert.equal(evaluateFormAccess(authForm, { isAuthenticated: true, role: 'leader' }, {}, now).allowed, true);
+    assert.equal(evaluateFormAccess(authForm, { isAuthenticated: true, role: 'owner' }, {}, now).allowed, true);
+
+    // 3. Roles mode (student only): guest -> login_required; student -> allowed; leader/admin -> role_forbidden
+    const studentsOnly = { ...published, access_mode: 'roles', allowed_roles: ['student'] };
+    assert.equal(evaluateFormAccess(studentsOnly, { isAuthenticated: false }, {}, now).reason, 'login_required');
+    assert.equal(evaluateFormAccess(studentsOnly, { isAuthenticated: true, role: 'Student' }, {}, now).allowed, true);
+    assert.equal(evaluateFormAccess(studentsOnly, { isAuthenticated: true, role: 'leader' }, {}, now).reason, 'role_forbidden');
+    assert.equal(evaluateFormAccess(studentsOnly, { isAuthenticated: true, role: 'admin' }, {}, now).reason, 'role_forbidden');
+
+    // 4. Roles mode (leader + admin): student -> role_forbidden; leader & custom admin role -> allowed
+    const leaderOrAdmin = { ...published, access_mode: 'roles', allowed_roles: ['leader', 'admin'] };
+    assert.equal(evaluateFormAccess(leaderOrAdmin, { isAuthenticated: true, role: 'student' }, {}, now).reason, 'role_forbidden');
+    assert.equal(evaluateFormAccess(leaderOrAdmin, { isAuthenticated: true, role: 'leader' }, {}, now).allowed, true);
+    assert.equal(
+        evaluateFormAccess(
+            leaderOrAdmin,
+            { isAuthenticated: true, role: 'Curriculum Lead' },
+            {},
+            now,
+            { customAdminRoles: ['Curriculum Lead'] }
+        ).allowed,
+        true
+    );
+
+    // 5. Roles mode with empty allowed_roles denies everyone
+    const emptyRoles = { ...published, access_mode: 'roles', allowed_roles: [] };
+    assert.equal(evaluateFormAccess(emptyRoles, { isAuthenticated: true, role: 'admin' }, {}, now).reason, 'role_forbidden');
+});
+
+test('generateSubmissionUuid produces unique valid v4 UUIDs and formatSubmissionError explains RLS failures clearly', () => {
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const id1 = generateSubmissionUuid();
+    const id2 = generateSubmissionUuid();
+    assert.match(id1, uuidRegex);
+    assert.match(id2, uuidRegex);
+    assert.notEqual(id1, id2);
+
+    const rlsErr = new Error('new row violates row-level security policy for table "form_submissions"');
+    const authMsg = formatSubmissionError(rlsErr, { access_mode: 'authenticated' }, { isAuthenticated: false });
+    assert.match(authMsg, /signed-in ZDC account/i);
+
+    const roleMsg = formatSubmissionError(
+        rlsErr,
+        { access_mode: 'roles', allowed_roles: ['leader'] },
+        { isAuthenticated: true, role: 'student' }
+    );
+    assert.match(roleMsg, /not permitted/i);
+    assert.match(roleMsg, /Leader/);
+
+    const dupMsg = formatSubmissionError(new Error('Only one submission per user is allowed for this form.'));
+    assert.match(dupMsg, /already submitted/i);
+});
+
