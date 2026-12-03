@@ -3,25 +3,69 @@
 // Admin Live Preview and Public/Role-Restricted form.html?slug=...
 
 import {
+    ZDC_DEFAULT_ICON_PATH,
     escapeHtml,
     normalizeFormSchema,
+    getAllFieldsFromSchema,
     isFieldVisible,
     resolveNextSectionIndex,
     validateSectionAnswers,
     sanitizeSubmissionUrl
 } from './forms-core.js';
 
+export function renderFormHeaderBrandMarkup(header = {}) {
+    const coverUrl = String(header?.cover_image_url || '').trim();
+    const iconMode = header?.icon_mode || 'none';
+    const iconValue = String(header?.icon_value || 'fa-clipboard-list').trim();
+
+    let iconHtml = '';
+    if (iconMode === 'zdc') {
+        iconHtml = `
+            <div class="w-14 h-14 rounded-2xl bg-[#0D0D0D] border border-[#2E2E2E] p-2 flex items-center justify-center shrink-0 shadow-lg" data-form-header-icon="zdc">
+                <img src="${ZDC_DEFAULT_ICON_PATH}" alt="ZDC Official Emblem" class="w-full h-full object-contain">
+            </div>
+        `;
+    } else if (iconMode === 'fontawesome') {
+        const faCls = iconValue.startsWith('fa-') ? iconValue : 'fa-clipboard-list';
+        iconHtml = `
+            <div class="w-14 h-14 rounded-2xl bg-[#222222] border border-[#2E2E2E] flex items-center justify-center text-[#EFECE6] text-2xl shrink-0 shadow-lg" data-form-header-icon="fontawesome">
+                <i class="fas ${escapeHtml(faCls)}"></i>
+            </div>
+        `;
+    } else if (iconMode === 'custom' && iconValue) {
+        iconHtml = `
+            <div class="w-14 h-14 rounded-2xl bg-[#0D0D0D] border border-[#2E2E2E] overflow-hidden flex items-center justify-center shrink-0 shadow-lg" data-form-header-icon="custom">
+                <img src="${escapeHtml(iconValue)}" alt="Form Icon" class="w-full h-full object-cover">
+            </div>
+        `;
+    }
+
+    const coverHtml = coverUrl ? `
+        <div class="w-full h-44 sm:h-52 rounded-xl overflow-hidden border border-[#2E2E2E] bg-[#0D0D0D]" data-form-header-cover>
+            <img src="${escapeHtml(coverUrl)}" alt="Form Cover Banner" class="w-full h-full object-cover">
+        </div>
+    ` : '';
+
+    return { coverHtml, iconHtml };
+}
+
 export function mountFormRenderer(container, {
     form,
     userProfile = null,
     initialAnswers = {},
     isPreview = false,
+    isEditingExisting = false,
+    existingSubmissionId = null,
+    userSubmissionCount = 0,
+    onEditExistingRequest = null,
     onSubmit = null
 }) {
     if (!container || !form) return null;
 
     const schema = normalizeFormSchema(form.schema_json);
     const sections = schema.sections;
+    const allFields = getAllFieldsFromSchema(schema);
+    const allFieldsMap = new Map(allFields.map((f) => [f.id, f]));
 
     const state = {
         currentSectionIndex: 0,
@@ -30,11 +74,14 @@ export function mountFormRenderer(container, {
         pendingFiles: {}, // fieldId -> File
         errors: {},
         submitting: false,
-        submitted: false
+        submitted: false,
+        isEditing: Boolean(isEditingExisting),
+        editingSubmissionId: existingSubmissionId || null,
+        submissionCount: Number(userSubmissionCount || 0)
     };
 
-    // Optional profile autofill for authenticated users when field labels match common profile attributes
-    if (form.require_profile_autofill && userProfile && Object.keys(initialAnswers).length === 0) {
+    // Optional profile autofill for authenticated users when creating a fresh response
+    if (form.require_profile_autofill && userProfile && Object.keys(initialAnswers).length === 0 && !state.isEditing) {
         sections.forEach((sec) => {
             sec.fields.forEach((fld) => {
                 if (state.answers[fld.id] !== undefined) return;
@@ -60,14 +107,29 @@ export function mountFormRenderer(container, {
 
     function render() {
         if (state.submitted) {
+            const canEditNow = Boolean(form.allow_edit_after_submit && state.editingSubmissionId);
+            const canSubmitMultiple = !form.single_submission;
+
+            let policyNote = '';
+            if (canEditNow && canSubmitMultiple) {
+                policyNote = 'You can edit the response you just submitted or submit another new response at any time.';
+            } else if (canEditNow) {
+                policyNote = 'Editing is enabled for this form. You can review or modify your submitted response below.';
+            } else if (canSubmitMultiple) {
+                policyNote = `This form allows multiple submissions${state.submissionCount > 1 ? ` (you have submitted ${state.submissionCount} responses so far)` : ''}.`;
+            } else {
+                policyNote = 'This form is limited to 1 response per user and responses are locked after submission.';
+            }
+
             container.innerHTML = `
                 <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-8 sm:p-10 text-center space-y-5">
                     <div class="w-14 h-14 mx-auto rounded-2xl bg-[#16A34A]/15 border border-[#16A34A]/40 flex items-center justify-center text-[#16A34A] text-2xl">
                         <i class="fas fa-check"></i>
                     </div>
                     <div class="space-y-2 max-w-lg mx-auto">
-                        <h2 class="text-2xl font-bold text-[#EFECE6] font-display">Response Submitted</h2>
+                        <h2 class="text-2xl font-bold text-[#EFECE6] font-display">${state.isEditing ? 'Response Updated' : 'Response Submitted'}</h2>
                         <p class="text-sm text-[#8E8E8E] leading-relaxed">${escapeHtml(form.confirmation_message || 'Thank you! Your response has been recorded.')}</p>
+                        <p class="text-xs text-[#8E8E8E] pt-1">${escapeHtml(policyNote)}</p>
                     </div>
                     <div class="pt-4 border-t border-[#2E2E2E] flex flex-wrap items-center justify-center gap-3">
                         ${isPreview ? `
@@ -75,9 +137,14 @@ export function mountFormRenderer(container, {
                                 Restart Preview
                             </button>
                         ` : `
-                            ${!form.single_submission ? `
+                            ${canEditNow ? `
+                                <button type="button" data-action="edit-just-submitted" class="px-4 py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[#EFECE6] text-xs font-bold hover:border-[#EFECE6]/40 transition-colors">
+                                    <i class="fas fa-pen mr-1.5"></i>Edit Your Response
+                                </button>
+                            ` : ''}
+                            ${canSubmitMultiple ? `
                                 <button type="button" data-action="submit-another" class="px-4 py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[#EFECE6] text-xs font-bold hover:border-[#EFECE6]/40 transition-colors">
-                                    Submit Another Response
+                                    <i class="fas fa-plus mr-1.5"></i>Submit Another Response
                                 </button>
                             ` : ''}
                             <a href="index.html" class="px-4 py-2 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-xs font-bold hover:bg-white transition-colors">
@@ -108,6 +175,8 @@ export function mountFormRenderer(container, {
                 ? 'Signed-in Users'
                 : `Restricted: ${(form.allowed_roles || []).map((r) => r.charAt(0).toUpperCase() + r.slice(1)).join(', ') || 'Selected Roles'}`;
 
+        const { coverHtml, iconHtml } = renderFormHeaderBrandMarkup(schema.header);
+
         container.innerHTML = `
             <form id="zdc-dynamic-form-runner" class="space-y-6" novalidate>
                 ${isPreview ? `
@@ -117,15 +186,50 @@ export function mountFormRenderer(container, {
                     </div>
                 ` : ''}
 
+                ${!isPreview && state.isEditing ? `
+                    <div class="bg-[#222222] border border-[#EFECE6]/40 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div class="flex items-center gap-2 text-[#EFECE6]">
+                            <i class="fas fa-pen-to-square text-[#16A34A]"></i>
+                            <span class="font-bold">Editing Your Submitted Response</span>
+                            <span class="text-[#8E8E8E]">— Update any answers below and click Save Changes.</span>
+                        </div>
+                        ${!form.single_submission ? `
+                            <button type="button" data-action="switch-to-new-response" class="px-3 py-1 rounded-lg bg-[#0D0D0D] border border-[#2E2E2E] text-[11px] font-bold text-[#EFECE6] hover:border-[#EFECE6]/40">
+                                Submit New Instead
+                            </button>
+                        ` : ''}
+                    </div>
+                ` : ''}
+
+                ${!isPreview && !state.isEditing && state.submissionCount > 0 && !form.single_submission ? `
+                    <div class="bg-[#161616] border border-[#2E2E2E] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div class="flex items-center gap-2 text-[#EFECE6]">
+                            <i class="fas fa-layer-group text-[#16A34A]"></i>
+                            <span>You have previously submitted <strong class="font-mono">${state.submissionCount}</strong> ${state.submissionCount === 1 ? 'response' : 'responses'} to this form. Multiple submissions are allowed.</span>
+                        </div>
+                        ${form.allow_edit_after_submit && state.editingSubmissionId ? `
+                            <button type="button" data-action="switch-to-edit-existing" class="px-3 py-1.5 rounded-lg bg-[#222222] border border-[#2E2E2E] text-[11px] font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap">
+                                <i class="fas fa-pen mr-1"></i>Edit Last Response
+                            </button>
+                        ` : ''}
+                    </div>
+                ` : ''}
+
                 <!-- Form Header Card -->
                 <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-6 sm:p-8 space-y-4">
-                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#8E8E8E]">
-                        <span class="whitespace-nowrap">ZDC Form</span>
-                        <span class="inline-flex items-center gap-2 whitespace-nowrap"><span aria-hidden="true">·</span><span>${escapeHtml(accessText)}</span></span>
-                        ${totalSections > 1 ? `<span class="inline-flex items-center gap-2 font-mono tabular-nums whitespace-nowrap"><span aria-hidden="true">·</span><span>Section ${state.currentSectionIndex + 1} of ${totalSections}</span></span>` : ''}
+                    ${coverHtml}
+                    <div class="flex items-start gap-4">
+                        ${iconHtml}
+                        <div class="space-y-2 min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#8E8E8E]">
+                                <span class="whitespace-nowrap">ZDC Form</span>
+                                <span class="inline-flex items-center gap-2 whitespace-nowrap"><span aria-hidden="true">·</span><span>${escapeHtml(accessText)}</span></span>
+                                ${totalSections > 1 ? `<span class="inline-flex items-center gap-2 font-mono tabular-nums whitespace-nowrap"><span aria-hidden="true">·</span><span>Section ${state.currentSectionIndex + 1} of ${totalSections}</span></span>` : ''}
+                            </div>
+                            <h1 class="text-2xl sm:text-3xl font-extrabold text-[#EFECE6] font-display tracking-tight" style="text-wrap: balance;">${escapeHtml(form.title || 'Untitled Form')}</h1>
+                            ${form.description ? `<p class="text-sm text-[#8E8E8E] leading-relaxed whitespace-pre-line">${escapeHtml(form.description)}</p>` : ''}
+                        </div>
                     </div>
-                    <h1 class="text-2xl sm:text-3xl font-extrabold text-[#EFECE6] font-display tracking-tight" style="text-wrap: balance;">${escapeHtml(form.title || 'Untitled Form')}</h1>
-                    ${form.description ? `<p class="text-sm text-[#8E8E8E] leading-relaxed whitespace-pre-line">${escapeHtml(form.description)}</p>` : ''}
                     ${totalSections > 1 ? `
                         <div class="pt-2 space-y-1.5">
                             <div class="flex items-center justify-between text-[11px] font-mono text-[#8E8E8E] tabular-nums">
@@ -163,7 +267,11 @@ export function mountFormRenderer(container, {
                         <div class="flex items-center gap-3">
                             ${isFinalStep ? `
                                 <button type="submit" ${state.submitting ? 'disabled' : ''} class="px-6 py-2.5 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-xs font-extrabold hover:bg-white transition-colors disabled:opacity-50 flex items-center gap-2 whitespace-nowrap shrink-0">
-                                    ${state.submitting ? '<i class="fas fa-spinner fa-spin"></i> Submitting...' : '<i class="fas fa-paper-plane"></i> Submit Form'}
+                                    ${state.submitting
+                                        ? '<i class="fas fa-spinner fa-spin"></i> Saving...'
+                                        : state.isEditing
+                                            ? '<i class="fas fa-save"></i> Save Changes'
+                                            : '<i class="fas fa-paper-plane"></i> Submit Form'}
                                 </button>
                             ` : `
                                 <button type="button" data-action="next-section" class="px-6 py-2.5 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-xs font-extrabold hover:bg-white transition-colors flex items-center gap-2 whitespace-nowrap shrink-0">
@@ -180,16 +288,23 @@ export function mountFormRenderer(container, {
     }
 
     function renderFieldWrapper(field) {
-        const visible = isFieldVisible(field, state.answers);
+        const visible = isFieldVisible(field, state.answers, allFieldsMap);
         const errorMsg = state.errors[field.id] || '';
         return `
             <div class="zdc-runner-field ${visible ? '' : 'hidden'}" data-field-id="${escapeHtml(field.id)}">
-                <div class="space-y-2">
-                    <label for="fld-input-${escapeHtml(field.id)}" class="block text-sm font-semibold text-[#EFECE6]">
-                        ${escapeHtml(field.label)}
-                        ${field.required ? '<span class="text-[#DC2626] ml-1" aria-label="required">*</span>' : ''}
-                    </label>
-                    ${field.help_text ? `<p class="text-xs text-[#8E8E8E]">${escapeHtml(field.help_text)}</p>` : ''}
+                <div class="space-y-2.5">
+                    <div class="space-y-1">
+                        <label for="fld-input-${escapeHtml(field.id)}" class="block text-sm font-semibold text-[#EFECE6]">
+                            ${escapeHtml(field.label)}
+                            ${field.required ? '<span class="text-[#DC2626] ml-1" aria-label="required">*</span>' : ''}
+                        </label>
+                        ${field.help_text ? `<p class="text-xs text-[#8E8E8E]">${escapeHtml(field.help_text)}</p>` : ''}
+                    </div>
+                    ${field.image_url ? `
+                        <div class="rounded-xl overflow-hidden border border-[#2E2E2E] bg-[#0D0D0D] max-h-64 inline-block" data-question-image="${escapeHtml(field.id)}">
+                            <img src="${escapeHtml(field.image_url)}" alt="${escapeHtml(field.label)}" class="max-h-64 w-auto object-contain">
+                        </div>
+                    ` : ''}
                     ${renderFieldInput(field)}
                     <p id="fld-err-${escapeHtml(field.id)}" class="text-xs text-[#DC2626] font-medium ${errorMsg ? '' : 'hidden'}">
                         ${errorMsg ? `<i class="fas fa-exclamation-circle mr-1"></i>${escapeHtml(errorMsg)}` : ''}
@@ -203,6 +318,8 @@ export function mountFormRenderer(container, {
         const val = state.answers[field.id];
         const inputId = `fld-input-${escapeHtml(field.id)}`;
         const baseInputCls = 'w-full bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl px-4 py-2.5 text-sm text-[#EFECE6] placeholder-[#5A5A5A] focus:border-[#EFECE6] focus:outline-none transition-colors';
+        const optImages = Array.isArray(field.option_images) ? field.option_images : [];
+        const hasAnyOptionImage = optImages.some((img) => Boolean(img && String(img).trim()));
 
         switch (field.type) {
             case 'long_text':
@@ -241,13 +358,21 @@ export function mountFormRenderer(container, {
 
             case 'radio':
                 return `
-                    <div id="${inputId}" class="space-y-2" role="radiogroup" aria-label="${escapeHtml(field.label)}">
+                    <div id="${inputId}" class="${hasAnyOptionImage ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : 'space-y-2'}" role="radiogroup" aria-label="${escapeHtml(field.label)}">
                         ${(field.options || []).map((opt, idx) => {
                             const checked = String(val ?? '') === opt;
+                            const optImg = optImages[idx] ? String(optImages[idx]).trim() : '';
                             return `
-                                <label class="flex items-center gap-3 p-3 rounded-xl bg-[#0D0D0D] border ${checked ? 'border-[#EFECE6]' : 'border-[#2E2E2E] hover:border-[#5A5A5A]'} cursor-pointer transition-colors">
-                                    <input type="radio" name="radio_${escapeHtml(field.id)}" data-fld-radio="${escapeHtml(field.id)}" value="${escapeHtml(opt)}" ${checked ? 'checked' : ''} class="w-4 h-4 accent-[#EFECE6]">
-                                    <span class="text-sm text-[#EFECE6]">${escapeHtml(opt)}</span>
+                                <label class="flex flex-col gap-2.5 p-3 rounded-xl bg-[#0D0D0D] border ${checked ? 'border-[#EFECE6]' : 'border-[#2E2E2E] hover:border-[#5A5A5A]'} cursor-pointer transition-colors">
+                                    ${optImg ? `
+                                        <div class="w-full h-36 rounded-lg overflow-hidden border border-[#2E2E2E] bg-[#161616]">
+                                            <img src="${escapeHtml(optImg)}" alt="${escapeHtml(opt)}" class="w-full h-full object-cover">
+                                        </div>
+                                    ` : ''}
+                                    <div class="flex items-center gap-3">
+                                        <input type="radio" name="radio_${escapeHtml(field.id)}" data-fld-radio="${escapeHtml(field.id)}" value="${escapeHtml(opt)}" ${checked ? 'checked' : ''} class="w-4 h-4 accent-[#EFECE6] shrink-0">
+                                        <span class="text-sm text-[#EFECE6]">${escapeHtml(opt)}</span>
+                                    </div>
                                 </label>
                             `;
                         }).join('')}
@@ -257,13 +382,21 @@ export function mountFormRenderer(container, {
             case 'checkbox': {
                 const selectedArr = Array.isArray(val) ? val : [];
                 return `
-                    <div id="${inputId}" class="space-y-2" role="group" aria-label="${escapeHtml(field.label)}">
-                        ${(field.options || []).map((opt) => {
+                    <div id="${inputId}" class="${hasAnyOptionImage ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : 'space-y-2'}" role="group" aria-label="${escapeHtml(field.label)}">
+                        ${(field.options || []).map((opt, idx) => {
                             const checked = selectedArr.includes(opt);
+                            const optImg = optImages[idx] ? String(optImages[idx]).trim() : '';
                             return `
-                                <label class="flex items-center gap-3 p-3 rounded-xl bg-[#0D0D0D] border ${checked ? 'border-[#EFECE6]' : 'border-[#2E2E2E] hover:border-[#5A5A5A]'} cursor-pointer transition-colors">
-                                    <input type="checkbox" data-fld-check="${escapeHtml(field.id)}" value="${escapeHtml(opt)}" ${checked ? 'checked' : ''} class="w-4 h-4 rounded accent-[#EFECE6]">
-                                    <span class="text-sm text-[#EFECE6]">${escapeHtml(opt)}</span>
+                                <label class="flex flex-col gap-2.5 p-3 rounded-xl bg-[#0D0D0D] border ${checked ? 'border-[#EFECE6]' : 'border-[#2E2E2E] hover:border-[#5A5A5A]'} cursor-pointer transition-colors">
+                                    ${optImg ? `
+                                        <div class="w-full h-36 rounded-lg overflow-hidden border border-[#2E2E2E] bg-[#161616]">
+                                            <img src="${escapeHtml(optImg)}" alt="${escapeHtml(opt)}" class="w-full h-full object-cover">
+                                        </div>
+                                    ` : ''}
+                                    <div class="flex items-center gap-3">
+                                        <input type="checkbox" data-fld-check="${escapeHtml(field.id)}" value="${escapeHtml(opt)}" ${checked ? 'checked' : ''} class="w-4 h-4 rounded accent-[#EFECE6] shrink-0">
+                                        <span class="text-sm text-[#EFECE6]">${escapeHtml(opt)}</span>
+                                    </div>
                                 </label>
                             `;
                         }).join('')}
@@ -313,7 +446,7 @@ export function mountFormRenderer(container, {
                                 </button>
                             `;
                         }).join('')}
-                        <span class="text-xs font-mono text-[#8E8E8E] ml-1 tabular-nums whitespace-nowrap shrink-0">${current > 0 ? `${current} / ${maxStars}` : 'Not rated'}</span>
+                        <span data-rating-label class="text-xs font-mono text-[#8E8E8E] ml-1 tabular-nums whitespace-nowrap shrink-0">${current > 0 ? `${current} / ${maxStars}` : 'Not rated'}</span>
                     </div>
                 `;
             }
@@ -354,7 +487,7 @@ export function mountFormRenderer(container, {
         section.fields.forEach((fld) => {
             const wrapper = container.querySelector(`.zdc-runner-field[data-field-id="${CSS.escape(fld.id)}"]`);
             if (!wrapper) return;
-            const visible = isFieldVisible(fld, state.answers);
+            const visible = isFieldVisible(fld, state.answers, allFieldsMap);
             wrapper.classList.toggle('hidden', !visible);
         });
     }
@@ -374,14 +507,34 @@ export function mountFormRenderer(container, {
         const formEl = container.querySelector('#zdc-dynamic-form-runner');
         if (!formEl) return;
 
+        formEl.querySelector('[data-action="switch-to-edit-existing"]')?.addEventListener('click', () => {
+            if (typeof onEditExistingRequest === 'function') {
+                onEditExistingRequest(true);
+            }
+        });
+
+        formEl.querySelector('[data-action="switch-to-new-response"]')?.addEventListener('click', () => {
+            if (typeof onEditExistingRequest === 'function') {
+                onEditExistingRequest(false);
+            }
+        });
+
         formEl.querySelectorAll('[data-fld]').forEach((el) => {
-            const evtName = el.tagName === 'SELECT' ? 'change' : 'input';
+            const evtName = el.tagName === 'SELECT' || el.type === 'date' || el.type === 'time' || el.type === 'datetime-local' ? 'change' : 'input';
             el.addEventListener(evtName, () => {
                 const fldId = el.getAttribute('data-fld');
                 state.answers[fldId] = el.value;
                 clearFieldError(fldId);
                 refreshVisibilityAndActions(section);
             });
+            if (evtName === 'change' && el.tagName === 'INPUT') {
+                el.addEventListener('input', () => {
+                    const fldId = el.getAttribute('data-fld');
+                    state.answers[fldId] = el.value;
+                    clearFieldError(fldId);
+                    refreshVisibilityAndActions(section);
+                });
+            }
         });
 
         formEl.querySelectorAll('[data-fld-radio]').forEach((el) => {
@@ -451,7 +604,7 @@ export function mountFormRenderer(container, {
         });
 
         formEl.querySelector('[data-action="next-section"]')?.addEventListener('click', () => {
-            const check = validateSectionAnswers(section, state.answers);
+            const check = validateSectionAnswers(section, state.answers, allFieldsMap);
             if (!check.valid) {
                 state.errors = check.errors;
                 render();
@@ -488,7 +641,7 @@ export function mountFormRenderer(container, {
 
     async function handleFinalSubmit(section) {
         if (state.submitting) return;
-        const check = validateSectionAnswers(section, state.answers);
+        const check = validateSectionAnswers(section, state.answers, allFieldsMap);
         if (!check.valid) {
             state.errors = check.errors;
             render();
@@ -497,7 +650,6 @@ export function mountFormRenderer(container, {
             return;
         }
 
-        // Normalize URL fields cleanly
         const cleanedAnswers = { ...state.answers };
         sections.forEach((sec) => {
             sec.fields.forEach((fld) => {
@@ -518,10 +670,18 @@ export function mountFormRenderer(container, {
             state.submitting = true;
             render();
             try {
-                await onSubmit({
+                const res = await onSubmit({
                     answers: cleanedAnswers,
-                    pendingFiles: state.pendingFiles
+                    pendingFiles: state.pendingFiles,
+                    isEditing: state.isEditing,
+                    editingSubmissionId: state.editingSubmissionId
                 });
+                if (res && res.submissionId) {
+                    state.editingSubmissionId = res.submissionId;
+                }
+                if (!state.isEditing) {
+                    state.submissionCount += 1;
+                }
                 state.submitted = true;
             } catch (err) {
                 state.submitting = false;
@@ -542,12 +702,22 @@ export function mountFormRenderer(container, {
             state.submitted = false;
             render();
         });
+        container.querySelector('[data-action="edit-just-submitted"]')?.addEventListener('click', () => {
+            state.currentSectionIndex = 0;
+            state.historyStack = [];
+            state.pendingFiles = {};
+            state.errors = {};
+            state.isEditing = true;
+            state.submitted = false;
+            render();
+        });
         container.querySelector('[data-action="submit-another"]')?.addEventListener('click', () => {
             state.currentSectionIndex = 0;
             state.historyStack = [];
             state.answers = {};
             state.pendingFiles = {};
             state.errors = {};
+            state.isEditing = false;
             state.submitted = false;
             render();
         });

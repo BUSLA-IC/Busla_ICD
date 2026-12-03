@@ -112,7 +112,7 @@ BEGIN
 END;
 $$;
 
--- 4. RPC for Public/Authenticated Form Runner Quota & Duplicate Check
+-- 4. RPC for Public/Authenticated Form Runner Quota, Duplicate & Editable Response Check
 CREATE OR REPLACE FUNCTION public.get_form_submission_meta(target_form_id uuid, client_fp text DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -122,21 +122,37 @@ SET search_path = public
 AS $$
 DECLARE
     total_cnt integer := 0;
+    user_sub_count integer := 0;
     user_sub_id uuid := NULL;
+    user_sub_answers jsonb := NULL;
+    user_sub_attachments jsonb := NULL;
+    user_sub_at timestamp with time zone := NULL;
 BEGIN
     SELECT count(*) INTO total_cnt
     FROM public.form_submissions
     WHERE form_id = target_form_id;
 
     IF auth.uid() IS NOT NULL THEN
-        SELECT id INTO user_sub_id
+        SELECT count(*) INTO user_sub_count
+        FROM public.form_submissions
+        WHERE form_id = target_form_id
+          AND respondent_user_id = auth.uid();
+
+        SELECT id, answers_json, attachments_json, submitted_at
+        INTO user_sub_id, user_sub_answers, user_sub_attachments, user_sub_at
         FROM public.form_submissions
         WHERE form_id = target_form_id
           AND respondent_user_id = auth.uid()
         ORDER BY submitted_at DESC
         LIMIT 1;
     ELSIF client_fp IS NOT NULL AND length(trim(client_fp)) > 0 THEN
-        SELECT id INTO user_sub_id
+        SELECT count(*) INTO user_sub_count
+        FROM public.form_submissions
+        WHERE form_id = target_form_id
+          AND client_fingerprint = client_fp;
+
+        SELECT id, answers_json, attachments_json, submitted_at
+        INTO user_sub_id, user_sub_answers, user_sub_attachments, user_sub_at
         FROM public.form_submissions
         WHERE form_id = target_form_id
           AND client_fingerprint = client_fp
@@ -146,13 +162,87 @@ BEGIN
 
     RETURN jsonb_build_object(
         'total_responses', total_cnt,
+        'user_submission_count', user_sub_count,
         'already_submitted', user_sub_id IS NOT NULL,
-        'existing_submission_id', user_sub_id
+        'existing_submission_id', user_sub_id,
+        'existing_answers', coalesce(user_sub_answers, '{}'::jsonb),
+        'existing_attachments', coalesce(user_sub_attachments, '[]'::jsonb),
+        'existing_submitted_at', user_sub_at
     );
 END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.get_form_submission_meta(uuid, text) TO anon, authenticated;
+
+-- 4b. Safe RPC for Updating an Existing Editable Submission (works for both signed-in and public users via fingerprint)
+CREATE OR REPLACE FUNCTION public.update_own_form_submission(
+    target_submission_id uuid,
+    client_fp text DEFAULT NULL,
+    new_answers jsonb DEFAULT '{}'::jsonb,
+    new_attachments jsonb DEFAULT '[]'::jsonb,
+    new_name text DEFAULT NULL,
+    new_email text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    s_record record;
+    f_record record;
+BEGIN
+    SELECT * INTO s_record
+    FROM public.form_submissions
+    WHERE id = target_submission_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Submission not found.';
+    END IF;
+
+    SELECT * INTO f_record
+    FROM public.forms
+    WHERE id = s_record.form_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Form not found.';
+    END IF;
+
+    IF NOT f_record.allow_edit_after_submit AND NOT public.is_admin() THEN
+        RAISE EXCEPTION 'Editing responses is disabled for this form.';
+    END IF;
+
+    IF f_record.status <> 'published' AND NOT public.is_admin() THEN
+        RAISE EXCEPTION 'This form is closed and responses can no longer be edited.';
+    END IF;
+
+    IF f_record.ends_at IS NOT NULL AND now() > f_record.ends_at AND NOT public.is_admin() THEN
+        RAISE EXCEPTION 'The deadline for editing responses has passed.';
+    END IF;
+
+    IF auth.uid() IS NOT NULL THEN
+        IF s_record.respondent_user_id IS DISTINCT FROM auth.uid() AND NOT public.is_admin() THEN
+            RAISE EXCEPTION 'You can only edit your own response.';
+        END IF;
+    ELSE
+        IF (client_fp IS NULL OR s_record.client_fingerprint IS DISTINCT FROM client_fp) THEN
+            RAISE EXCEPTION 'You are not authorized to edit this response.';
+        END IF;
+    END IF;
+
+    UPDATE public.form_submissions
+    SET answers_json = coalesce(new_answers, s_record.answers_json),
+        attachments_json = coalesce(new_attachments, s_record.attachments_json),
+        respondent_name = coalesce(new_name, s_record.respondent_name),
+        respondent_email = coalesce(new_email, s_record.respondent_email),
+        updated_at = now()
+    WHERE id = target_submission_id;
+
+    RETURN jsonb_build_object('updated', true, 'submission_id', target_submission_id);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.update_own_form_submission(uuid, text, jsonb, jsonb, text, text) TO anon, authenticated;
 
 -- 5. Server-Side Guard Trigger on form_submissions INSERT
 CREATE OR REPLACE FUNCTION public.enforce_form_submission_rules()
@@ -233,10 +323,12 @@ CREATE POLICY "Admins have full access to forms"
     USING (public.is_admin())
     WITH CHECK (public.is_admin());
 
+-- Allow reading forms by slug regardless of status so visitors see dedicated Not Opened / Closed / Draft screens instead of "Form Not Found"
 DROP POLICY IF EXISTS "Public and users can read published forms" ON public.forms;
-CREATE POLICY "Public and users can read published forms"
+DROP POLICY IF EXISTS "Public and users can read forms for status and submission" ON public.forms;
+CREATE POLICY "Public and users can read forms for status and submission"
     ON public.forms FOR SELECT TO anon, authenticated
-    USING (status = 'published');
+    USING (status IN ('published', 'closed', 'draft', 'archived'));
 
 -- Policies for form_submissions
 DROP POLICY IF EXISTS "Admins can manage all form submissions" ON public.form_submissions;

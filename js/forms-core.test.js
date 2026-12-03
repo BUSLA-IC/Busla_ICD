@@ -5,6 +5,8 @@ import {
     sanitizeSlug,
     createDefaultFormDraft,
     normalizeFormSchema,
+    getOperatorsForFieldType,
+    getConditionValueInputMode,
     evaluateConditionRule,
     isFieldVisible,
     resolveNextSectionIndex,
@@ -23,7 +25,7 @@ test('slugifyFormTitle and sanitizeSlug produce clean URL-safe slugs', () => {
     assert.equal(sanitizeSlug('  Team__Feedback--V2  '), 'team-feedback-v2');
 });
 
-test('evaluateFormAccess enforces status, schedule, quota, roles, and single submission', () => {
+test('evaluateFormAccess enforces status, schedule, quota, roles, single submission, and edit-response states', () => {
     const now = new Date('2026-12-02T12:00:00.000Z');
     const baseForm = {
         id: 'f1',
@@ -31,6 +33,7 @@ test('evaluateFormAccess enforces status, schedule, quota, roles, and single sub
         access_mode: 'public',
         allowed_roles: [],
         single_submission: false,
+        allow_edit_after_submit: false,
         max_responses: null,
         starts_at: null,
         ends_at: null
@@ -40,14 +43,14 @@ test('evaluateFormAccess enforces status, schedule, quota, roles, and single sub
     assert.equal(evaluateFormAccess({ ...baseForm, status: 'draft' }, {}, {}, now).reason, 'not_published');
     assert.equal(evaluateFormAccess({ ...baseForm, status: 'closed' }, {}, {}, now).reason, 'closed');
 
-    assert.equal(
-        evaluateFormAccess({ ...baseForm, starts_at: '2026-12-03T00:00:00.000Z' }, {}, {}, now).reason,
-        'scheduled_not_started'
-    );
-    assert.equal(
-        evaluateFormAccess({ ...baseForm, ends_at: '2026-12-01T00:00:00.000Z' }, {}, {}, now).reason,
-        'ended'
-    );
+    const notStarted = evaluateFormAccess({ ...baseForm, starts_at: '2026-12-03T00:00:00.000Z' }, {}, {}, now);
+    assert.equal(notStarted.reason, 'scheduled_not_started');
+    assert.equal(notStarted.startsAt, '2026-12-03T00:00:00.000Z');
+
+    const ended = evaluateFormAccess({ ...baseForm, ends_at: '2026-12-01T00:00:00.000Z' }, {}, {}, now);
+    assert.equal(ended.reason, 'ended');
+    assert.equal(ended.endsAt, '2026-12-01T00:00:00.000Z');
+
     assert.equal(
         evaluateFormAccess({ ...baseForm, max_responses: 5 }, {}, { total_responses: 5 }, now).reason,
         'quota_reached'
@@ -74,14 +77,41 @@ test('evaluateFormAccess enforces status, schedule, quota, roles, and single sub
         'role_forbidden'
     );
 
-    const singleSub = { ...baseForm, single_submission: true };
+    const singleSubLocked = { ...baseForm, single_submission: true, allow_edit_after_submit: false };
     assert.equal(
-        evaluateFormAccess(singleSub, { isAuthenticated: true, role: 'student' }, { already_submitted: true }, now).reason,
+        evaluateFormAccess(singleSubLocked, { isAuthenticated: true, role: 'student' }, { already_submitted: true }, now).reason,
         'already_submitted'
     );
+
+    // When allow_edit_after_submit is true, already_submitted user is allowed to edit existing submission
+    const singleSubEditable = { ...baseForm, single_submission: true, allow_edit_after_submit: true };
+    const editableRes = evaluateFormAccess(
+        singleSubEditable,
+        { isAuthenticated: true, role: 'student' },
+        { already_submitted: true, existing_submission_id: 'sub_99', existing_answers: { q1: 'Hello' } },
+        now
+    );
+    assert.equal(editableRes.allowed, true);
+    assert.equal(editableRes.reason, 'already_submitted_editable');
+    assert.equal(editableRes.canEditExisting, true);
+    assert.equal(editableRes.canSubmitNew, false);
+    assert.equal(editableRes.existingSubmissionId, 'sub_99');
+
+    // When multiple submissions are allowed and user already submitted
+    const multiSub = { ...baseForm, single_submission: false, allow_edit_after_submit: true };
+    const multiRes = evaluateFormAccess(
+        multiSub,
+        { isAuthenticated: true, role: 'student' },
+        { already_submitted: true, user_submission_count: 3, existing_submission_id: 'sub_3' },
+        now
+    );
+    assert.equal(multiRes.allowed, true);
+    assert.equal(multiRes.canSubmitNew, true);
+    assert.equal(multiRes.canEditExisting, true);
+    assert.equal(multiRes.userSubmissionCount, 3);
 });
 
-test('conditional logic controls field visibility and section branching', () => {
+test('conditional logic controls field visibility, multi-choice operators, date rules, and section branching', () => {
     const sections = [
         {
             id: 's1',
@@ -116,6 +146,83 @@ test('conditional logic controls field visibility and section branching', () => 
     assert.equal(isFieldVisible(sections[0].fields[1], { q_role: 'Student' }), false);
     assert.equal(isFieldVisible(sections[0].fields[1], { q_role: 'Leader' }), true);
 
+    // Multi-choice operators: in_list, all_in_list, not_in_list
+    assert.equal(
+        evaluateConditionRule(
+            { fieldId: 'q_track', operator: 'in_list', value: ['Digital RTL', 'Analog IC'] },
+            { q_track: 'Analog IC' }
+        ),
+        true
+    );
+    assert.equal(
+        evaluateConditionRule(
+            { fieldId: 'q_track', operator: 'in_list', value: ['Digital RTL', 'Analog IC'] },
+            { q_track: 'Embedded' }
+        ),
+        false
+    );
+    assert.equal(
+        evaluateConditionRule(
+            { fieldId: 'q_tools', operator: 'all_in_list', value: ['Vivado', 'Verilator'] },
+            { q_tools: ['Vivado', 'Verilator', 'GTKWave'] }
+        ),
+        true
+    );
+    assert.equal(
+        evaluateConditionRule(
+            { fieldId: 'q_tools', operator: 'all_in_list', value: ['Vivado', 'Verilator'] },
+            { q_tools: ['Vivado'] }
+        ),
+        false
+    );
+    assert.equal(
+        evaluateConditionRule(
+            { fieldId: 'q_tools', operator: 'not_in_list', value: ['Cadence'] },
+            { q_tools: ['Vivado'] }
+        ),
+        true
+    );
+
+    // Date and Time comparisons
+    assert.equal(
+        evaluateConditionRule(
+            { fieldId: 'q_grad', operator: 'greater_than', value: '2026-06-01' },
+            { q_grad: '2026-09-15' }
+        ),
+        true
+    );
+    assert.equal(
+        evaluateConditionRule(
+            { fieldId: 'q_grad', operator: 'less_than', value: '2026-06-01' },
+            { q_grad: '2025-05-01' }
+        ),
+        true
+    );
+
+    // Transitive visibility: if parent field is hidden, child dependent field is also hidden
+    const parentFld = {
+        id: 'f_parent',
+        type: 'radio',
+        options: ['A', 'B'],
+        conditional_logic: { enabled: true, match: 'all', rules: [{ fieldId: 'f_root', operator: 'equals', value: 'Yes' }] }
+    };
+    const childFld = {
+        id: 'f_child',
+        type: 'short_text',
+        conditional_logic: { enabled: true, match: 'all', rules: [{ fieldId: 'f_parent', operator: 'equals', value: 'A' }] }
+    };
+    const map = new Map([['f_parent', parentFld], ['f_child', childFld]]);
+    assert.equal(isFieldVisible(childFld, { f_root: 'No', f_parent: 'A' }, map), false);
+    assert.equal(isFieldVisible(childFld, { f_root: 'Yes', f_parent: 'A' }, map), true);
+
+    // Field-aware condition input mode
+    assert.equal(getConditionValueInputMode({ type: 'radio', options: ['X', 'Y'] }, 'in_list'), 'choice_multi');
+    assert.equal(getConditionValueInputMode({ type: 'radio', options: ['X', 'Y'] }, 'equals'), 'choice_single');
+    assert.equal(getConditionValueInputMode({ type: 'date' }, 'greater_than'), 'date');
+    assert.equal(getConditionValueInputMode({ type: 'short_text' }, 'is_empty'), 'none');
+    assert.equal(getConditionValueInputMode({ type: 'short_text' }, 'contains'), 'text');
+    assert.ok(getOperatorsForFieldType('checkbox').some((op) => op.id === 'all_in_list'));
+
     // Hidden required field does NOT fail section validation
     const studentCheck = validateSectionAnswers(sections[0], { q_role: 'Student', q_team: '' });
     assert.equal(studentCheck.valid, true);
@@ -128,6 +235,43 @@ test('conditional logic controls field visibility and section branching', () => 
     assert.equal(resolveNextSectionIndex(sections, 0, { q_role: 'Student' }), 1);
     assert.equal(resolveNextSectionIndex(sections, 0, { q_role: 'Leader' }), 2);
     assert.equal(resolveNextSectionIndex(sections, 0, { q_role: 'Skip' }), -1);
+});
+
+test('normalizeFormSchema preserves header banner, ZDC icon, question image, and option images', () => {
+    const raw = {
+        header: {
+            cover_image_url: 'https://example.com/banner.png',
+            icon_mode: 'zdc',
+            icon_value: 'fa-microchip'
+        },
+        sections: [
+            {
+                id: 'sec1',
+                title: 'Visual Section',
+                fields: [
+                    {
+                        id: 'f1',
+                        type: 'radio',
+                        label: 'Pick Circuit',
+                        image_url: 'https://example.com/q1.png',
+                        options: ['CMOS Inverter', 'NAND Gate'],
+                        option_images: ['https://example.com/opt1.png', 'https://example.com/opt2.png'],
+                        conditional_logic: {
+                            enabled: true,
+                            match: 'any',
+                            rules: [{ fieldId: 'f0', operator: 'in_list', value: ['A', 'B'] }]
+                        }
+                    }
+                ]
+            }
+        ]
+    };
+    const norm = normalizeFormSchema(raw);
+    assert.equal(norm.header.cover_image_url, 'https://example.com/banner.png');
+    assert.equal(norm.header.icon_mode, 'zdc');
+    assert.equal(norm.sections[0].fields[0].image_url, 'https://example.com/q1.png');
+    assert.deepEqual(norm.sections[0].fields[0].option_images, ['https://example.com/opt1.png', 'https://example.com/opt2.png']);
+    assert.deepEqual(norm.sections[0].fields[0].conditional_logic.rules[0].value, ['A', 'B']);
 });
 
 test('validateFieldValue handles email, url, number bounds, and file limits', () => {

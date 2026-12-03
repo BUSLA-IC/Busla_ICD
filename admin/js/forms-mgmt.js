@@ -5,10 +5,15 @@ import { supabase } from '../../js/supabase-config.js';
 import {
     FIELD_TYPES,
     CONDITION_OPERATORS,
+    PRESET_FORM_ICONS,
+    ZDC_DEFAULT_ICON_PATH,
+    getOperatorsForFieldType,
+    getConditionValueInputMode,
     escapeHtml,
     generateId,
     slugifyFormTitle,
     sanitizeSlug,
+    createDefaultHeaderConfig,
     createDefaultField,
     createDefaultSection,
     createDefaultFormDraft,
@@ -41,6 +46,7 @@ const state = {
     activeSectionIndex: 0,
     expandedFieldId: null,
     savingForm: false,
+    uploadingMedia: false,
     slugManuallyEdited: false,
 
     // Responses hub state
@@ -99,6 +105,54 @@ async function copyText(text, successMsg = 'Link copied to clipboard') {
     }
 }
 
+function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = (err) => reject(err);
+        reader.readAsDataURL(file);
+    });
+}
+
+async function uploadFormMediaAsset(file, folder = 'assets') {
+    if (!file) return null;
+    if (file.size > 8 * 1024 * 1024) {
+        notify('Image size must be under 8 MB.', 'error');
+        return null;
+    }
+    state.uploadingMedia = true;
+    try {
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const path = `builder_${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${safeName}`;
+        const { data, error } = await supabase.storage
+            .from('form-uploads')
+            .upload(path, file, { upsert: false });
+
+        if (!error && data?.path) {
+            const { data: urlData } = supabase.storage.from('form-uploads').getPublicUrl(data.path);
+            if (urlData?.publicUrl) {
+                notify('Image uploaded', 'success');
+                return urlData.publicUrl;
+            }
+        }
+        // Fallback to Data URL if bucket isn't provisioned yet or offline
+        const dataUrl = await readFileAsDataUrl(file);
+        notify('Image attached', 'success');
+        return dataUrl;
+    } catch {
+        try {
+            const dataUrl = await readFileAsDataUrl(file);
+            notify('Image attached', 'success');
+            return dataUrl;
+        } catch (readErr) {
+            notify(`Failed to attach image: ${readErr.message || readErr}`, 'error');
+            return null;
+        }
+    } finally {
+        state.uploadingMedia = false;
+    }
+}
+
 function destroyAnalyticsCharts() {
     state.chartInstances.forEach((inst) => {
         try { inst.destroy(); } catch {}
@@ -141,7 +195,6 @@ async function fetchFormsDirectory() {
 
         state.forms = formsData || [];
 
-        // Fetch submission counts cleanly
         const { data: subCountsData } = await supabase
             .from('form_submissions')
             .select('form_id, review_status');
@@ -230,91 +283,113 @@ function renderDirectory(root) {
     const pendingReviews = Object.values(state.submissionsCounts).reduce((acc, c) => acc + c.pending, 0);
 
     root.innerHTML = `
-        <div class="space-y-6">
-            <!-- Header -->
-            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div class="space-y-1">
-                    <div class="flex items-center gap-2 text-xs text-[#8E8E8E]">
+        <div class="space-y-3 sm:space-y-5">
+            <!-- Compact Header -->
+            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-3.5 sm:p-5 flex items-center justify-between gap-2.5">
+                <div class="min-w-0 flex-1">
+                    <div class="hidden sm:flex items-center gap-2 text-[11px] text-[#8E8E8E] mb-0.5">
                         <span>Admin Control</span>
                         <span aria-hidden="true">·</span>
                         <span>Dynamic Forms &amp; Surveys</span>
                     </div>
-                    <h2 class="text-2xl font-extrabold text-[#EFECE6] font-display tracking-tight">Forms &amp; Data Collection</h2>
-                    <p class="text-xs text-[#8E8E8E]">Build multi-section forms, control role-based access links, and inspect or export responses.</p>
+                    <h2 class="text-sm sm:text-2xl font-extrabold text-[#EFECE6] font-display tracking-tight truncate">
+                        <span class="sm:hidden">Forms &amp; Surveys</span>
+                        <span class="hidden sm:inline">Forms &amp; Data Collection</span>
+                    </h2>
+                    <p class="text-[11px] sm:text-xs text-[#8E8E8E] truncate">
+                        <span class="sm:hidden">Create &amp; manage custom forms</span>
+                        <span class="hidden sm:inline">Manage custom forms, access links &amp; collected responses.</span>
+                    </p>
                 </div>
-                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-                    <button type="button" id="btn-forms-refresh" class="px-3.5 py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 transition-colors whitespace-nowrap">
-                        <i class="fas fa-sync-alt mr-1.5 ${state.loadingForms ? 'fa-spin' : ''}"></i>Refresh
+                <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+                    <button type="button" id="btn-forms-refresh" class="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[11px] sm:text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 transition-colors whitespace-nowrap inline-flex items-center gap-1.5" title="Refresh forms">
+                        <i class="fas fa-sync-alt text-[10px] sm:text-xs ${state.loadingForms ? 'fa-spin' : ''}"></i>
+                        <span>Refresh</span>
                     </button>
-                    <button type="button" id="btn-create-new-form" class="px-4 py-2 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-xs font-extrabold hover:bg-white transition-colors whitespace-nowrap flex items-center gap-2">
-                        <i class="fas fa-plus"></i>New Form
+                    <button type="button" id="btn-create-new-form" class="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-[11px] sm:text-xs font-extrabold hover:bg-white transition-colors whitespace-nowrap inline-flex items-center gap-1.5">
+                        <i class="fas fa-plus text-[10px] sm:text-xs"></i>
+                        <span>New Form</span>
                     </button>
                 </div>
             </div>
 
             ${state.schemaMissing ? `
-                <div class="bg-[#161616] border border-[#D97706]/40 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="bg-[#161616] border border-[#D97706]/40 rounded-2xl p-3.5 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div class="space-y-1">
-                        <h3 class="text-sm font-bold text-[#D97706] flex items-center gap-2">
+                        <h3 class="text-xs sm:text-sm font-bold text-[#D97706] flex items-center gap-2">
                             <i class="fas fa-database"></i>Supabase Forms Schema Required
                         </h3>
-                        <p class="text-xs text-[#8E8E8E]">Run the migration script <code class="font-mono text-[#EFECE6]">docs/create_forms_schema.sql</code> in your Supabase SQL Editor to enable form storage, RLS policies, and file uploads.</p>
+                        <p class="text-[11px] sm:text-xs text-[#8E8E8E]">Run <code class="font-mono text-[#EFECE6]">docs/create_forms_schema.sql</code> in Supabase SQL Editor to enable form storage and RLS.</p>
                     </div>
-                    <button type="button" id="btn-copy-sql-path" class="px-3.5 py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap shrink-0">
-                        <i class="fas fa-copy mr-1.5"></i>Copy Migration Path
+                    <button type="button" id="btn-copy-sql-path" class="px-3 py-1.5 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap shrink-0 self-start sm:self-auto">
+                        <i class="fas fa-copy mr-1.5"></i>Copy SQL Path
                     </button>
                 </div>
             ` : ''}
 
-            <!-- 4-Column KPI Strip -->
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-4">
-                    <p class="text-xs text-[#8E8E8E] font-medium">Total Forms</p>
-                    <p class="text-2xl font-bold text-[#EFECE6] font-mono tabular-nums mt-1">${totalForms}</p>
+            <!-- Compact 4-Column KPI Strip -->
+            <div class="grid grid-cols-4 gap-2 sm:gap-4">
+                <div class="bg-[#161616] border border-[#2E2E2E] rounded-xl sm:rounded-2xl p-2.5 sm:p-4">
+                    <p class="text-[10px] sm:text-xs text-[#8E8E8E] font-medium truncate">
+                        <span class="sm:hidden">Forms</span>
+                        <span class="hidden sm:inline">Total Forms</span>
+                    </p>
+                    <p class="text-base sm:text-2xl font-bold text-[#EFECE6] font-mono tabular-nums mt-0.5">${totalForms}</p>
                 </div>
-                <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-4">
-                    <p class="text-xs text-[#8E8E8E] font-medium">Published &amp; Active</p>
-                    <p class="text-2xl font-bold text-[#16A34A] font-mono tabular-nums mt-1">${publishedCount}</p>
+                <div class="bg-[#161616] border border-[#2E2E2E] rounded-xl sm:rounded-2xl p-2.5 sm:p-4">
+                    <p class="text-[10px] sm:text-xs text-[#8E8E8E] font-medium truncate">
+                        <span class="sm:hidden">Active</span>
+                        <span class="hidden sm:inline">Published &amp; Active</span>
+                    </p>
+                    <p class="text-base sm:text-2xl font-bold text-[#16A34A] font-mono tabular-nums mt-0.5">${publishedCount}</p>
                 </div>
-                <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-4">
-                    <p class="text-xs text-[#8E8E8E] font-medium">Total Responses</p>
-                    <p class="text-2xl font-bold text-[#EFECE6] font-mono tabular-nums mt-1">${totalResponses}</p>
+                <div class="bg-[#161616] border border-[#2E2E2E] rounded-xl sm:rounded-2xl p-2.5 sm:p-4">
+                    <p class="text-[10px] sm:text-xs text-[#8E8E8E] font-medium truncate">
+                        <span class="sm:hidden">Responses</span>
+                        <span class="hidden sm:inline">Total Responses</span>
+                    </p>
+                    <p class="text-base sm:text-2xl font-bold text-[#EFECE6] font-mono tabular-nums mt-0.5">${totalResponses}</p>
                 </div>
-                <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-4">
-                    <p class="text-xs text-[#8E8E8E] font-medium">Pending Review</p>
-                    <p class="text-2xl font-bold text-[#D97706] font-mono tabular-nums mt-1">${pendingReviews}</p>
+                <div class="bg-[#161616] border border-[#2E2E2E] rounded-xl sm:rounded-2xl p-2.5 sm:p-4">
+                    <p class="text-[10px] sm:text-xs text-[#8E8E8E] font-medium truncate">
+                        <span class="sm:hidden">Pending</span>
+                        <span class="hidden sm:inline">Pending Review</span>
+                    </p>
+                    <p class="text-base sm:text-2xl font-bold text-[#D97706] font-mono tabular-nums mt-0.5">${pendingReviews}</p>
                 </div>
             </div>
 
-            <!-- Filter Bar -->
-            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-4 flex flex-col md:flex-row items-stretch md:items-center gap-3">
+            <!-- Compact Filter Bar -->
+            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-2.5 sm:p-3.5 flex flex-col md:flex-row items-stretch md:items-center gap-2 sm:gap-3">
                 <div class="relative flex-1">
-                    <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5A5A5A] text-xs"></i>
-                    <input id="forms-dir-search" type="text" value="${escapeHtml(state.dirSearch)}" placeholder="Search forms by title, slug, or description..." class="w-full bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl pl-9 pr-4 py-2 text-xs text-[#EFECE6] placeholder-[#5A5A5A] focus:border-[#EFECE6] outline-none">
+                    <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-[#5A5A5A] text-xs"></i>
+                    <input id="forms-dir-search" type="text" value="${escapeHtml(state.dirSearch)}" placeholder="Search forms by title, slug, or description..." class="w-full bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl pl-8 pr-3 py-1.5 sm:py-2 text-xs text-[#EFECE6] placeholder-[#5A5A5A] focus:border-[#EFECE6] outline-none">
                 </div>
-                <select id="forms-dir-status" class="bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl px-3 py-2 text-xs text-[#EFECE6] focus:border-[#EFECE6] outline-none cursor-pointer">
-                    <option value="all" ${state.dirStatus === 'all' ? 'selected' : ''}>Status: All</option>
-                    <option value="published" ${state.dirStatus === 'published' ? 'selected' : ''}>Published</option>
-                    <option value="draft" ${state.dirStatus === 'draft' ? 'selected' : ''}>Draft</option>
-                    <option value="closed" ${state.dirStatus === 'closed' ? 'selected' : ''}>Closed</option>
-                    <option value="archived" ${state.dirStatus === 'archived' ? 'selected' : ''}>Archived</option>
-                </select>
-                <select id="forms-dir-access" class="bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl px-3 py-2 text-xs text-[#EFECE6] focus:border-[#EFECE6] outline-none cursor-pointer">
-                    <option value="all" ${state.dirAccess === 'all' ? 'selected' : ''}>Access: All</option>
-                    <option value="public" ${state.dirAccess === 'public' ? 'selected' : ''}>Anyone with Link (Public)</option>
-                    <option value="authenticated" ${state.dirAccess === 'authenticated' ? 'selected' : ''}>Signed-in Users</option>
-                    <option value="roles" ${state.dirAccess === 'roles' ? 'selected' : ''}>Specific Roles Only</option>
-                </select>
+                <div class="grid grid-cols-2 md:flex items-center gap-2 sm:gap-2.5 shrink-0">
+                    <select id="forms-dir-status" class="w-full md:w-auto bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs text-[#EFECE6] focus:border-[#EFECE6] outline-none cursor-pointer">
+                        <option value="all" ${state.dirStatus === 'all' ? 'selected' : ''}>Status: All</option>
+                        <option value="published" ${state.dirStatus === 'published' ? 'selected' : ''}>Published</option>
+                        <option value="draft" ${state.dirStatus === 'draft' ? 'selected' : ''}>Draft</option>
+                        <option value="closed" ${state.dirStatus === 'closed' ? 'selected' : ''}>Closed</option>
+                        <option value="archived" ${state.dirStatus === 'archived' ? 'selected' : ''}>Archived</option>
+                    </select>
+                    <select id="forms-dir-access" class="w-full md:w-auto bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs text-[#EFECE6] focus:border-[#EFECE6] outline-none cursor-pointer">
+                        <option value="all" ${state.dirAccess === 'all' ? 'selected' : ''}>Access: All</option>
+                        <option value="public" ${state.dirAccess === 'public' ? 'selected' : ''}>Public Link</option>
+                        <option value="authenticated" ${state.dirAccess === 'authenticated' ? 'selected' : ''}>Signed-in</option>
+                        <option value="roles" ${state.dirAccess === 'roles' ? 'selected' : ''}>Role-Based</option>
+                    </select>
+                </div>
             </div>
 
-            <!-- Forms List -->
+            <!-- Forms List (Mobile Cards + Desktop Table) -->
             ${state.loadingForms ? renderFormsSkeleton() : filteredForms.length === 0 ? `
-                <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-12 text-center space-y-4">
-                    <div class="w-12 h-12 mx-auto rounded-2xl bg-[#222222] border border-[#2E2E2E] flex items-center justify-center text-[#8E8E8E]">
-                        <i class="fas fa-clipboard-list text-xl"></i>
+                <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-8 sm:p-12 text-center space-y-3">
+                    <div class="w-11 h-11 mx-auto rounded-2xl bg-[#222222] border border-[#2E2E2E] flex items-center justify-center text-[#8E8E8E]">
+                        <i class="fas fa-clipboard-list text-lg"></i>
                     </div>
                     <div class="space-y-1">
-                        <h3 class="text-base font-bold text-[#EFECE6]">${state.forms.length === 0 ? 'No Forms Created Yet' : 'No Forms Match Your Filter'}</h3>
+                        <h3 class="text-sm sm:text-base font-bold text-[#EFECE6]">${state.forms.length === 0 ? 'No Forms Created Yet' : 'No Forms Match Your Filter'}</h3>
                         <p class="text-xs text-[#8E8E8E]">Create a custom form or survey with unlimited fields, conditional logic, and role-based links.</p>
                     </div>
                     <button type="button" id="btn-empty-create-form" class="px-4 py-2 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-xs font-extrabold hover:bg-white transition-colors">
@@ -322,7 +397,13 @@ function renderDirectory(root) {
                     </button>
                 </div>
             ` : `
-                <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl overflow-hidden">
+                <!-- Mobile Card List -->
+                <div class="md:hidden space-y-2.5">
+                    ${filteredForms.map((f) => renderFormDirectoryCard(f)).join('')}
+                </div>
+
+                <!-- Desktop Table View -->
+                <div class="hidden md:block bg-[#161616] border border-[#2E2E2E] rounded-2xl overflow-hidden">
                     <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse">
                             <thead class="bg-[#0D0D0D] border-b border-[#2E2E2E] text-[11px] font-bold text-[#8E8E8E]">
@@ -350,13 +431,13 @@ function renderDirectory(root) {
 
 function renderFormsSkeleton() {
     return `
-        <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-4 space-y-3">
+        <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-3.5 space-y-2.5">
             ${[1, 2, 3].map(() => `<div class="h-12 bg-[#222222] rounded-xl animate-pulse"></div>`).join('')}
         </div>
     `;
 }
 
-function renderFormDirectoryRow(form) {
+function getFormDirectoryMeta(form) {
     const counts = state.submissionsCounts[form.id] || { total: 0, pending: 0 };
     const fieldsCount = getAllFieldsFromSchema(form.schema_json).length;
     const sectionsCount = normalizeFormSchema(form.schema_json).sections.length;
@@ -375,6 +456,70 @@ function renderFormDirectoryRow(form) {
             ? 'All signed-in users'
             : (form.allowed_roles || []).map((r) => r.charAt(0).toUpperCase() + r.slice(1)).join(', ') || 'Restricted';
 
+    return { counts, fieldsCount, sectionsCount, shareUrl, statusMeta, accessSummary };
+}
+
+function renderFormDirectoryCard(form) {
+    const { counts, fieldsCount, sectionsCount, shareUrl, statusMeta, accessSummary } = getFormDirectoryMeta(form);
+
+    return `
+        <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-3.5 space-y-2.5">
+            <!-- Top Row: Title & Status -->
+            <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0 flex-1">
+                    <h3 class="font-bold text-[#EFECE6] text-sm leading-snug truncate">${escapeHtml(form.title)}</h3>
+                    <p class="text-[11px] text-[#8E8E8E] mt-0.5 truncate">
+                        ${sectionsCount} ${sectionsCount === 1 ? 'sec' : 'secs'} · ${fieldsCount} ${fieldsCount === 1 ? 'field' : 'fields'} · ${escapeHtml(accessSummary)}
+                    </p>
+                </div>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#0D0D0D] border border-[#2E2E2E] text-[10px] font-bold shrink-0 ${statusMeta.cls}">
+                    <i class="fas ${statusMeta.icon} text-[9px]"></i>${statusMeta.text}
+                </span>
+            </div>
+
+            <!-- Middle Row: Responses Count + Share Link + Quick Copy/Open -->
+            <div class="flex items-center gap-1.5">
+                <div class="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-[#0D0D0D] border border-[#2E2E2E] text-[11px] shrink-0">
+                    <span class="text-[#8E8E8E]">Resp:</span>
+                    <span class="font-mono font-bold text-[#EFECE6] tabular-nums">${counts.total}${form.max_responses ? `/${form.max_responses}` : ''}</span>
+                    ${counts.pending > 0 ? `<span class="text-[10px] font-mono text-[#D97706]">(${counts.pending})</span>` : ''}
+                </div>
+                <code class="flex-1 min-w-0 text-[10px] font-mono text-[#8E8E8E] bg-[#0D0D0D] border border-[#2E2E2E] px-2.5 py-1.5 rounded-xl truncate">/form.html?slug=${escapeHtml(form.slug)}</code>
+                <button type="button" data-copy-form-url="${escapeHtml(shareUrl)}" class="w-7 h-7 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[#EFECE6] hover:border-[#EFECE6]/40 flex items-center justify-center shrink-0" title="Copy share link" aria-label="Copy link for ${escapeHtml(form.title)}">
+                    <i class="fas fa-copy text-[10px]"></i>
+                </button>
+                <a href="../../form.html?slug=${encodeURIComponent(form.slug)}" target="_blank" rel="noopener noreferrer" class="w-7 h-7 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[#EFECE6] hover:border-[#EFECE6]/40 flex items-center justify-center shrink-0" title="Open form" aria-label="Open ${escapeHtml(form.title)}">
+                    <i class="fas fa-external-link-alt text-[10px]"></i>
+                </a>
+            </div>
+
+            <!-- Bottom Actions Bar -->
+            <div class="flex items-center gap-1.5 pt-2 border-t border-[#2E2E2E]">
+                <button type="button" data-open-responses="${form.id}" class="flex-1 py-1.5 px-2.5 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-xs font-extrabold hover:bg-white transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                    <i class="fas fa-table text-[10px]"></i>
+                    <span>Responses</span>
+                </button>
+                <button type="button" data-edit-form="${form.id}" class="flex-1 py-1.5 px-2.5 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[#EFECE6] hover:border-[#EFECE6]/40 text-xs font-bold transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                    <i class="fas fa-pen text-[10px]"></i>
+                    <span>Edit</span>
+                </button>
+                <button type="button" data-duplicate-form="${form.id}" class="w-8 h-8 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[#8E8E8E] hover:text-[#EFECE6] flex items-center justify-center shrink-0" title="Duplicate form" aria-label="Duplicate ${escapeHtml(form.title)}">
+                    <i class="fas fa-clone text-xs"></i>
+                </button>
+                <button type="button" data-toggle-status="${form.id}" class="w-8 h-8 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[#8E8E8E] hover:text-[#EFECE6] flex items-center justify-center shrink-0" title="${form.status === 'published' ? 'Close form' : 'Publish form'}" aria-label="Toggle status for ${escapeHtml(form.title)}">
+                    <i class="fas ${form.status === 'published' ? 'fa-pause' : 'fa-play'} text-xs"></i>
+                </button>
+                <button type="button" data-delete-form="${form.id}" class="w-8 h-8 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[#DC2626] hover:border-[#DC2626]/40 flex items-center justify-center shrink-0" title="Delete form" aria-label="Delete ${escapeHtml(form.title)}">
+                    <i class="fas fa-trash text-xs"></i>
+                </button>
+            </div>
+        </div>
+    `;
+}
+
+function renderFormDirectoryRow(form) {
+    const { counts, fieldsCount, sectionsCount, shareUrl, statusMeta, accessSummary } = getFormDirectoryMeta(form);
+
     return `
         <tr class="hover:bg-[#222222]/50 transition-colors">
             <td class="py-3.5 px-4 max-w-[280px]">
@@ -385,7 +530,7 @@ function renderFormDirectoryRow(form) {
             </td>
             <td class="py-3.5 px-4 text-[#EFECE6]">
                 <span>${escapeHtml(accessSummary)}</span>
-                ${form.single_submission ? '<span class="block text-[11px] text-[#8E8E8E]">1 response / user</span>' : ''}
+                <span class="block text-[11px] text-[#8E8E8E]">${form.single_submission ? '1 response / user' : 'Multiple responses'}${form.allow_edit_after_submit ? ' · Editable' : ''}</span>
             </td>
             <td class="py-3.5 px-4">
                 <span class="inline-flex items-center gap-1.5 font-semibold ${statusMeta.cls}">
@@ -583,47 +728,59 @@ function bindDirectoryEvents(root) {
 // ============================================================================
 function renderStudio(root) {
     const draft = state.draft;
+    draft.schema_json = normalizeFormSchema(draft.schema_json);
     const shareUrl = getFormShareUrl(draft.slug);
 
     root.innerHTML = `
-        <div class="space-y-5">
+        <div class="space-y-3.5 sm:space-y-5">
             <!-- Studio Top Bar -->
-            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div class="flex items-center gap-3 min-w-0">
-                    <button type="button" id="btn-studio-back" class="w-9 h-9 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[#EFECE6] hover:border-[#EFECE6]/40 flex items-center justify-center shrink-0" aria-label="Back to forms list">
-                        <i class="fas fa-arrow-left text-xs"></i>
-                    </button>
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-2 text-[11px] text-[#8E8E8E]">
-                            <span>Forms</span>
-                            <span aria-hidden="true">/</span>
-                            <span>${draft.id ? 'Edit Form' : 'New Form'}</span>
-                            <span aria-hidden="true">·</span>
-                            <span class="font-mono">${escapeHtml(draft.status)}</span>
+            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-3.5 sm:p-5 space-y-2.5 lg:space-y-0 lg:flex lg:items-center lg:justify-between gap-3">
+                <div class="flex items-center justify-between gap-2 min-w-0">
+                    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                        <button type="button" id="btn-studio-back" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[#EFECE6] hover:border-[#EFECE6]/40 flex items-center justify-center shrink-0" aria-label="Back to forms list">
+                            <i class="fas fa-arrow-left text-xs"></i>
+                        </button>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-[#8E8E8E]">
+                                <span>${draft.id ? 'Edit Form' : 'New Form'}</span>
+                                <span aria-hidden="true">·</span>
+                                <span class="font-mono uppercase">${escapeHtml(draft.status)}</span>
+                            </div>
+                            <h2 class="text-sm sm:text-xl font-extrabold text-[#EFECE6] font-display truncate">${escapeHtml(draft.title || 'Untitled Form')}</h2>
                         </div>
-                        <h2 class="text-lg sm:text-xl font-extrabold text-[#EFECE6] font-display truncate">${escapeHtml(draft.title || 'Untitled Form')}</h2>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 lg:hidden">
+                        <button type="button" data-save-draft-btn ${state.savingForm ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[11px] font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 transition-colors whitespace-nowrap">
+                            <i class="fas fa-save mr-1"></i>Draft
+                        </button>
+                        <button type="button" data-publish-form-btn ${state.savingForm ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-[11px] font-extrabold hover:bg-white transition-colors whitespace-nowrap">
+                            ${state.savingForm ? '<i class="fas fa-spinner fa-spin mr-1"></i>...' : '<i class="fas fa-rocket mr-1"></i>Publish'}
+                        </button>
                     </div>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-                    <div class="inline-flex items-center gap-1 p-1 bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl">
+                <div class="flex flex-wrap items-center justify-between lg:justify-end gap-2.5 shrink-0">
+                    <div class="grid grid-cols-3 w-full lg:w-auto lg:inline-flex items-center gap-1 p-1 bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl">
                         ${['builder', 'access', 'preview'].map((tab) => {
                             const labels = { builder: '1. Builder', access: '2. Access & Rules', preview: '3. Preview' };
                             const active = state.studioTab === tab;
                             return `
-                                <button type="button" data-studio-tab="${tab}" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${active ? 'bg-[#EFECE6] text-[#0D0D0D]' : 'text-[#8E8E8E] hover:text-[#EFECE6]'}">
+                                <button type="button" data-studio-tab="${tab}" class="px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors whitespace-nowrap text-center ${active ? 'bg-[#EFECE6] text-[#0D0D0D]' : 'text-[#8E8E8E] hover:text-[#EFECE6]'}">
                                     ${labels[tab]}
                                 </button>
                             `;
                         }).join('')}
                     </div>
 
-                    <button type="button" id="btn-save-draft" ${state.savingForm ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 transition-colors whitespace-nowrap">
-                        <i class="fas fa-save mr-1.5"></i>Save Draft
-                    </button>
-                    <button type="button" id="btn-publish-form" ${state.savingForm ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-xs font-extrabold hover:bg-white transition-colors whitespace-nowrap">
-                        ${state.savingForm ? '<i class="fas fa-spinner fa-spin mr-1.5"></i>Saving...' : '<i class="fas fa-rocket mr-1.5"></i>Save &amp; Publish'}
-                    </button>
+                    <div class="hidden lg:flex items-center gap-2">
+                        <button type="button" id="btn-save-draft" data-save-draft-btn ${state.savingForm ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 transition-colors whitespace-nowrap">
+                            <i class="fas fa-save mr-1.5"></i>Save Draft
+                        </button>
+                        <button type="button" id="btn-publish-form" data-publish-form-btn ${state.savingForm ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-xs font-extrabold hover:bg-white transition-colors whitespace-nowrap">
+                            ${state.savingForm ? '<i class="fas fa-spinner fa-spin mr-1.5"></i>Saving...' : '<i class="fas fa-rocket mr-1.5"></i>Save &amp; Publish'}
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -637,6 +794,106 @@ function renderStudio(root) {
     bindStudioEvents(root);
 }
 
+function renderHeaderBrandingControls(draft) {
+    const hdr = draft.schema_json.header || createDefaultHeaderConfig();
+    return `
+        <div class="pt-4 border-t border-[#2E2E2E] space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h4 class="text-xs font-bold text-[#EFECE6] flex items-center gap-1.5">
+                        <i class="fas fa-image text-[#8E8E8E]"></i>Header Cover Image &amp; Form Icon
+                    </h4>
+                    <p class="text-[11px] text-[#8E8E8E]">Customize the top banner image and display icon (or use the official ZDC icon directly).</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <!-- Header Cover Image -->
+                <div class="p-3.5 rounded-xl bg-[#0D0D0D] border border-[#2E2E2E] space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold text-[#8E8E8E]">Header Cover Image</span>
+                        ${hdr.cover_image_url ? `
+                            <button type="button" id="btn-clear-header-cover" class="text-[11px] text-[#DC2626] hover:underline font-semibold">
+                                <i class="fas fa-times mr-1"></i>Remove Cover
+                            </button>
+                        ` : ''}
+                    </div>
+                    ${hdr.cover_image_url ? `
+                        <div class="w-full h-28 rounded-xl overflow-hidden border border-[#2E2E2E] bg-[#161616]">
+                            <img src="${escapeHtml(hdr.cover_image_url)}" alt="Form cover" class="w-full h-full object-cover">
+                        </div>
+                    ` : ''}
+                    <div class="flex items-center gap-2">
+                        <input id="studio-header-cover-url" type="url" value="${escapeHtml(hdr.cover_image_url || '')}" placeholder="Paste image URL or upload..." class="flex-1 bg-[#161616] border border-[#2E2E2E] rounded-lg px-3 py-1.5 text-xs text-[#EFECE6] focus:border-[#EFECE6] outline-none">
+                        <label for="studio-header-cover-file" class="px-3 py-1.5 rounded-lg bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 cursor-pointer whitespace-nowrap shrink-0">
+                            <i class="fas fa-upload mr-1"></i>Upload
+                        </label>
+                        <input id="studio-header-cover-file" type="file" accept="image/*" class="sr-only">
+                    </div>
+                </div>
+
+                <!-- Header Icon / ZDC Logo -->
+                <div class="p-3.5 rounded-xl bg-[#0D0D0D] border border-[#2E2E2E] space-y-3">
+                    <span class="block text-[11px] font-bold text-[#8E8E8E]">Form Icon / Emblem</span>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                        ${[
+                            { id: 'none', label: 'No Icon', icon: 'fa-ban' },
+                            { id: 'zdc', label: 'ZDC Icon', icon: 'fa-compass' },
+                            { id: 'fontawesome', label: 'Preset Icon', icon: 'fa-icons' },
+                            { id: 'custom', label: 'Custom Image', icon: 'fa-image' }
+                        ].map((m) => `
+                            <button type="button" data-header-icon-mode="${m.id}" class="px-2.5 py-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors ${hdr.icon_mode === m.id ? 'bg-[#222222] text-[#EFECE6] border-[#EFECE6]' : 'bg-[#161616] text-[#8E8E8E] border-[#2E2E2E] hover:text-[#EFECE6]'}">
+                                <i class="fas ${m.icon} text-[10px]"></i><span>${m.label}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+
+                    ${hdr.icon_mode === 'zdc' ? `
+                        <div class="flex items-center gap-3 p-2.5 rounded-lg bg-[#161616] border border-[#2E2E2E]">
+                            <img src="${ZDC_DEFAULT_ICON_PATH}" alt="ZDC Icon" class="w-9 h-9 rounded-lg object-contain border border-[#2E2E2E] bg-[#0D0D0D] p-1">
+                            <div class="text-xs">
+                                <p class="font-bold text-[#EFECE6]">Official ZDC Badge Active</p>
+                                <p class="text-[11px] text-[#8E8E8E]">Displayed prominently in the form header.</p>
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    ${hdr.icon_mode === 'fontawesome' ? `
+                        <div class="space-y-2">
+                            <div class="flex flex-wrap gap-1.5">
+                                ${PRESET_FORM_ICONS.map((ic) => {
+                                    const active = (hdr.icon_value || 'fa-clipboard-list') === ic.id;
+                                    return `
+                                        <button type="button" data-pick-preset-icon="${ic.id}" title="${escapeHtml(ic.label)}" class="w-8 h-8 rounded-lg border flex items-center justify-center transition-colors ${active ? 'bg-[#EFECE6] text-[#0D0D0D] border-[#EFECE6]' : 'bg-[#161616] text-[#8E8E8E] border-[#2E2E2E] hover:text-[#EFECE6]'}">
+                                            <i class="fas ${ic.id} text-xs"></i>
+                                        </button>
+                                    `;
+                                }).join('')}
+                            </div>
+                            <input id="studio-header-fa-input" type="text" value="${escapeHtml(hdr.icon_value || 'fa-clipboard-list')}" placeholder="FontAwesome class (e.g. fa-microchip)" class="w-full bg-[#161616] border border-[#2E2E2E] rounded-lg px-3 py-1.5 text-xs font-mono text-[#EFECE6] outline-none focus:border-[#EFECE6]">
+                        </div>
+                    ` : ''}
+
+                    ${hdr.icon_mode === 'custom' ? `
+                        <div class="space-y-2">
+                            <div class="flex items-center gap-2">
+                                ${hdr.icon_value && (hdr.icon_value.startsWith('http') || hdr.icon_value.startsWith('/') || hdr.icon_value.startsWith('data:')) ? `
+                                    <img src="${escapeHtml(hdr.icon_value)}" alt="Custom Icon" class="w-9 h-9 rounded-lg object-cover border border-[#2E2E2E] shrink-0">
+                                ` : ''}
+                                <input id="studio-header-custom-icon-url" type="url" value="${escapeHtml(hdr.icon_value?.startsWith('fa-') ? '' : (hdr.icon_value || ''))}" placeholder="Icon image URL or upload..." class="flex-1 bg-[#161616] border border-[#2E2E2E] rounded-lg px-3 py-1.5 text-xs text-[#EFECE6] outline-none focus:border-[#EFECE6]">
+                                <label for="studio-header-custom-icon-file" class="px-3 py-1.5 rounded-lg bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 cursor-pointer whitespace-nowrap shrink-0">
+                                    <i class="fas fa-upload mr-1"></i>Upload
+                                </label>
+                                <input id="studio-header-custom-icon-file" type="file" accept="image/*" class="sr-only">
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+            </div>
+        </div>
+    `;
+}
+
 function renderStudioBuilder(draft) {
     const sections = draft.schema_json.sections;
     if (state.activeSectionIndex >= sections.length) state.activeSectionIndex = Math.max(0, sections.length - 1);
@@ -647,7 +904,7 @@ function renderStudioBuilder(draft) {
         <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
             <!-- Main Builder Column -->
             <div class="xl:col-span-8 space-y-5">
-                <!-- Form Metadata Card -->
+                <!-- Form Metadata & Header Branding Card -->
                 <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-5 sm:p-6 space-y-4">
                     <div>
                         <label for="studio-form-title" class="block text-xs font-bold text-[#8E8E8E] mb-1.5">Form Title *</label>
@@ -657,6 +914,8 @@ function renderStudioBuilder(draft) {
                         <label for="studio-form-desc" class="block text-xs font-bold text-[#8E8E8E] mb-1.5">Form Description / Instructions</label>
                         <textarea id="studio-form-desc" rows="2" placeholder="Describe the purpose of this form or instructions for respondents..." class="w-full bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl px-4 py-2.5 text-xs text-[#EFECE6] focus:border-[#EFECE6] outline-none resize-y">${escapeHtml(draft.description || '')}</textarea>
                     </div>
+
+                    ${renderHeaderBrandingControls(draft)}
                 </div>
 
                 <!-- Section Selector Bar -->
@@ -734,10 +993,101 @@ function renderStudioBuilder(draft) {
     `;
 }
 
+function renderSmartConditionValueControl(fieldId, rIdx, rule, sourceField) {
+    const mode = getConditionValueInputMode(sourceField, rule.operator);
+
+    if (mode === 'none') {
+        return `
+            <div class="sm:col-span-4 px-3 py-1.5 rounded-lg bg-[#161616]/50 border border-[#2E2E2E] text-[11px] text-[#8E8E8E] italic">
+                No value needed (${rule.operator === 'is_empty' ? 'checks if unanswered' : 'checks if answered'})
+            </div>
+        `;
+    }
+
+    if (mode === 'choice_single') {
+        const opts = Array.isArray(sourceField?.options) ? sourceField.options : [];
+        const currentVal = Array.isArray(rule.value) ? (rule.value[0] || '') : String(rule.value ?? '');
+        return `
+            <select data-cond-rule-prop="${escapeHtml(fieldId)}" data-ridx="${rIdx}" data-rprop="value" class="sm:col-span-4 bg-[#161616] border border-[#2E2E2E] rounded-lg px-2.5 py-1.5 text-xs text-[#EFECE6] cursor-pointer">
+                <option value="">Select choice...</option>
+                ${opts.map((opt) => `<option value="${escapeHtml(opt)}" ${currentVal === opt ? 'selected' : ''}>${escapeHtml(opt)}</option>`).join('')}
+            </select>
+        `;
+    }
+
+    if (mode === 'choice_multi') {
+        const opts = Array.isArray(sourceField?.options) ? sourceField.options : [];
+        const selectedArr = Array.isArray(rule.value)
+            ? rule.value.map((x) => String(x))
+            : String(rule.value ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+        return `
+            <div class="sm:col-span-12 mt-1 p-2.5 rounded-xl bg-[#161616] border border-[#2E2E2E] space-y-1.5">
+                <span class="block text-[10px] font-bold text-[#8E8E8E]">
+                    ${rule.operator === 'all_in_list' ? 'Respondent must check ALL of these choices:' : rule.operator === 'not_in_list' ? 'Respondent must NOT select any of these choices:' : 'Show question if respondent selects ANY of these choices:'}
+                </span>
+                <div class="flex flex-wrap gap-2">
+                    ${opts.map((opt) => {
+                        const checked = selectedArr.includes(opt);
+                        return `
+                            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs cursor-pointer transition-colors ${checked ? 'bg-[#222222] text-[#EFECE6] border-[#EFECE6]' : 'bg-[#0D0D0D] text-[#8E8E8E] border-[#2E2E2E] hover:text-[#EFECE6]'}">
+                                <input type="checkbox" data-cond-multi-choice="${escapeHtml(fieldId)}" data-ridx="${rIdx}" value="${escapeHtml(opt)}" ${checked ? 'checked' : ''} class="w-3.5 h-3.5 accent-[#EFECE6]">
+                                <span>${escapeHtml(opt)}</span>
+                            </label>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    if (mode === 'scale_select') {
+        const min = Number(sourceField?.validation?.min ?? 1);
+        const max = Number(sourceField?.validation?.max ?? 5);
+        const nums = [];
+        for (let n = min; n <= max; n++) nums.push(n);
+        const currentVal = String(rule.value ?? '');
+        return `
+            <select data-cond-rule-prop="${escapeHtml(fieldId)}" data-ridx="${rIdx}" data-rprop="value" class="sm:col-span-4 bg-[#161616] border border-[#2E2E2E] rounded-lg px-2.5 py-1.5 text-xs font-mono text-[#EFECE6] cursor-pointer">
+                <option value="">Select rating/scale value...</option>
+                ${nums.map((n) => `<option value="${n}" ${currentVal === String(n) ? 'selected' : ''}>${n}</option>`).join('')}
+            </select>
+        `;
+    }
+
+    if (mode === 'date') {
+        return `
+            <input type="date" data-cond-rule-prop="${escapeHtml(fieldId)}" data-ridx="${rIdx}" data-rprop="value" value="${escapeHtml(String(rule.value ?? ''))}" class="sm:col-span-4 bg-[#161616] border border-[#2E2E2E] rounded-lg px-2.5 py-1.5 text-xs font-mono text-[#EFECE6]">
+        `;
+    }
+
+    if (mode === 'time') {
+        return `
+            <input type="time" data-cond-rule-prop="${escapeHtml(fieldId)}" data-ridx="${rIdx}" data-rprop="value" value="${escapeHtml(String(rule.value ?? ''))}" class="sm:col-span-4 bg-[#161616] border border-[#2E2E2E] rounded-lg px-2.5 py-1.5 text-xs font-mono text-[#EFECE6]">
+        `;
+    }
+
+    if (mode === 'datetime') {
+        return `
+            <input type="datetime-local" data-cond-rule-prop="${escapeHtml(fieldId)}" data-ridx="${rIdx}" data-rprop="value" value="${escapeHtml(String(rule.value ?? ''))}" class="sm:col-span-4 bg-[#161616] border border-[#2E2E2E] rounded-lg px-2.5 py-1.5 text-xs font-mono text-[#EFECE6]">
+        `;
+    }
+
+    if (mode === 'number') {
+        return `
+            <input type="number" data-cond-rule-prop="${escapeHtml(fieldId)}" data-ridx="${rIdx}" data-rprop="value" value="${escapeHtml(String(rule.value ?? ''))}" placeholder="Enter number..." class="sm:col-span-4 bg-[#161616] border border-[#2E2E2E] rounded-lg px-2.5 py-1.5 text-xs font-mono text-[#EFECE6]">
+        `;
+    }
+
+    return `
+        <input type="text" data-cond-rule-prop="${escapeHtml(fieldId)}" data-ridx="${rIdx}" data-rprop="value" value="${escapeHtml(String(rule.value ?? ''))}" placeholder="Enter text value..." class="sm:col-span-4 bg-[#161616] border border-[#2E2E2E] rounded-lg px-2.5 py-1.5 text-xs text-[#EFECE6]">
+    `;
+}
+
 function renderBuilderFieldCard(field, idx, totalFields, allFields) {
     const isExpanded = state.expandedFieldId === field.id;
     const typeMeta = FIELD_TYPES.find((t) => t.type === field.type) || FIELD_TYPES[0];
     const priorFields = allFields.filter((f) => f.id !== field.id);
+    const optImages = Array.isArray(field.option_images) ? field.option_images : [];
 
     return `
         <div class="bg-[#0D0D0D] border ${isExpanded ? 'border-[#EFECE6]/60' : 'border-[#2E2E2E]'} rounded-xl transition-colors" data-builder-field-id="${escapeHtml(field.id)}">
@@ -750,7 +1100,7 @@ function renderBuilderFieldCard(field, idx, totalFields, allFields) {
                     <button type="button" data-toggle-expand-field="${escapeHtml(field.id)}" class="flex items-center gap-2.5 min-w-0 flex-1 text-left">
                         <i class="fas ${typeMeta.icon} text-xs text-[#8E8E8E] shrink-0"></i>
                         <span class="text-sm font-bold text-[#EFECE6] truncate">${escapeHtml(field.label)}</span>
-                        <span class="text-[11px] text-[#8E8E8E] shrink-0">· ${typeMeta.label}${field.required ? ' · Required' : ''}${field.conditional_logic?.enabled ? ' · Conditional' : ''}</span>
+                        <span class="text-[11px] text-[#8E8E8E] shrink-0">· ${typeMeta.label}${field.required ? ' · Required' : ''}${field.image_url ? ' · Image' : ''}${field.conditional_logic?.enabled ? ' · Conditional' : ''}</span>
                     </button>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
@@ -790,6 +1140,30 @@ function renderBuilderFieldCard(field, idx, totalFields, allFields) {
                         </div>
                     </div>
 
+                    <!-- Question Image Attachment -->
+                    <div class="p-3 rounded-xl bg-[#161616] border border-[#2E2E2E] space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold text-[#8E8E8E]"><i class="fas fa-image mr-1.5"></i>Question Illustration / Image (Optional)</span>
+                            ${field.image_url ? `
+                                <button type="button" data-clear-fld-image="${escapeHtml(field.id)}" class="text-[11px] text-[#DC2626] hover:underline font-semibold">
+                                    <i class="fas fa-times mr-1"></i>Remove Image
+                                </button>
+                            ` : ''}
+                        </div>
+                        ${field.image_url ? `
+                            <div class="max-h-40 rounded-lg overflow-hidden border border-[#2E2E2E] bg-[#0D0D0D] inline-block">
+                                <img src="${escapeHtml(field.image_url)}" alt="Question preview" class="max-h-40 w-auto object-contain">
+                            </div>
+                        ` : ''}
+                        <div class="flex items-center gap-2">
+                            <input type="url" data-fld-image-url="${escapeHtml(field.id)}" value="${escapeHtml(field.image_url || '')}" placeholder="Paste image URL or upload a diagram/photo..." class="flex-1 bg-[#0D0D0D] border border-[#2E2E2E] rounded-lg px-3 py-1.5 text-xs text-[#EFECE6] focus:border-[#EFECE6] outline-none">
+                            <label class="px-3 py-1.5 rounded-lg bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 cursor-pointer whitespace-nowrap shrink-0">
+                                <i class="fas fa-upload mr-1"></i>Upload Image
+                                <input type="file" accept="image/*" data-fld-image-file="${escapeHtml(field.id)}" class="sr-only">
+                            </label>
+                        </div>
+                    </div>
+
                     <div class="flex items-center justify-between pt-1">
                         <label class="inline-flex items-center gap-2 text-xs font-semibold text-[#EFECE6] cursor-pointer">
                             <input type="checkbox" data-fld-required="${escapeHtml(field.id)}" ${field.required ? 'checked' : ''} class="w-4 h-4 rounded accent-[#EFECE6]">
@@ -798,67 +1172,92 @@ function renderBuilderFieldCard(field, idx, totalFields, allFields) {
                     </div>
 
                     ${typeMeta.hasOptions ? `
-                        <div class="pt-3 border-t border-[#2E2E2E] space-y-2">
+                        <div class="pt-3 border-t border-[#2E2E2E] space-y-2.5">
                             <div class="flex items-center justify-between">
-                                <span class="text-[11px] font-bold text-[#8E8E8E]">Choices / Options</span>
+                                <span class="text-[11px] font-bold text-[#8E8E8E]">Choices / Options (Supports text &amp; per-option image)</span>
                                 <button type="button" data-add-opt="${escapeHtml(field.id)}" class="px-2.5 py-1 rounded-lg bg-[#222222] border border-[#2E2E2E] text-[11px] font-bold text-[#EFECE6] hover:border-[#EFECE6]/40">
                                     <i class="fas fa-plus mr-1"></i>Add Option
                                 </button>
                             </div>
-                            <div class="space-y-1.5">
-                                ${(field.options || []).map((opt, oIdx) => `
-                                    <div class="flex items-center gap-2">
-                                        <span class="text-[11px] font-mono text-[#5A5A5A] w-5 text-right tabular-nums">${oIdx + 1}.</span>
-                                        <input type="text" data-opt-input="${escapeHtml(field.id)}" data-opt-idx="${oIdx}" value="${escapeHtml(opt)}" class="flex-1 bg-[#161616] border border-[#2E2E2E] rounded-lg px-3 py-1.5 text-xs text-[#EFECE6] focus:border-[#EFECE6] outline-none">
-                                        ${(field.options || []).length > 1 ? `
-                                            <button type="button" data-del-opt="${escapeHtml(field.id)}" data-opt-idx="${oIdx}" class="p-1.5 text-[#DC2626] hover:bg-[#222222] rounded-lg" aria-label="Remove option">
-                                                <i class="fas fa-times text-xs"></i>
-                                            </button>
-                                        ` : ''}
-                                    </div>
-                                `).join('')}
+                            <div class="space-y-2">
+                                ${(field.options || []).map((opt, oIdx) => {
+                                    const optImg = optImages[oIdx] || '';
+                                    return `
+                                        <div class="p-2.5 rounded-xl bg-[#161616] border border-[#2E2E2E] space-y-2">
+                                            <div class="flex items-center gap-2">
+                                                <span class="text-[11px] font-mono text-[#5A5A5A] w-5 text-right tabular-nums">${oIdx + 1}.</span>
+                                                <input type="text" data-opt-input="${escapeHtml(field.id)}" data-opt-idx="${oIdx}" value="${escapeHtml(opt)}" placeholder="Option label" class="flex-1 bg-[#0D0D0D] border border-[#2E2E2E] rounded-lg px-3 py-1.5 text-xs text-[#EFECE6] focus:border-[#EFECE6] outline-none">
+                                                <label class="px-2.5 py-1.5 rounded-lg bg-[#222222] border border-[#2E2E2E] text-[11px] font-semibold text-[#EFECE6] hover:border-[#EFECE6]/40 cursor-pointer whitespace-nowrap" title="Upload image for this option">
+                                                    <i class="fas fa-image mr-1"></i>Image
+                                                    <input type="file" accept="image/*" data-opt-image-file="${escapeHtml(field.id)}" data-opt-idx="${oIdx}" class="sr-only">
+                                                </label>
+                                                ${(field.options || []).length > 1 ? `
+                                                    <button type="button" data-del-opt="${escapeHtml(field.id)}" data-opt-idx="${oIdx}" class="p-1.5 text-[#DC2626] hover:bg-[#222222] rounded-lg" aria-label="Remove option">
+                                                        <i class="fas fa-times text-xs"></i>
+                                                    </button>
+                                                ` : ''}
+                                            </div>
+                                            <div class="flex items-center gap-2 pl-7">
+                                                ${optImg ? `
+                                                    <img src="${escapeHtml(optImg)}" alt="Option ${oIdx + 1}" class="w-10 h-10 rounded-lg object-cover border border-[#2E2E2E] shrink-0">
+                                                ` : ''}
+                                                <input type="url" data-opt-image-url="${escapeHtml(field.id)}" data-opt-idx="${oIdx}" value="${escapeHtml(optImg)}" placeholder="Optional image URL for Option ${oIdx + 1}..." class="flex-1 bg-[#0D0D0D] border border-[#2E2E2E] rounded-lg px-2.5 py-1 text-[11px] text-[#8E8E8E] focus:text-[#EFECE6] focus:border-[#EFECE6] outline-none">
+                                                ${optImg ? `
+                                                    <button type="button" data-clear-opt-image="${escapeHtml(field.id)}" data-opt-idx="${oIdx}" class="text-[11px] text-[#DC2626] hover:underline px-1.5">Clear</button>
+                                                ` : ''}
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
                             </div>
                         </div>
                     ` : ''}
 
                     ${renderFieldValidationConfig(field)}
 
-                    <!-- Conditional Visibility Logic -->
+                    <!-- Smart Conditional Visibility Logic -->
                     <div class="pt-3 border-t border-[#2E2E2E] space-y-2.5">
-                        <div class="flex items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
                             <label class="inline-flex items-center gap-2 text-xs font-semibold text-[#EFECE6] cursor-pointer">
                                 <input type="checkbox" data-cond-toggle="${escapeHtml(field.id)}" ${field.conditional_logic?.enabled ? 'checked' : ''} class="w-4 h-4 rounded accent-[#EFECE6]">
                                 Conditional Visibility (Show this question only when...)
                             </label>
                             ${field.conditional_logic?.enabled ? `
-                                <select data-cond-match="${escapeHtml(field.id)}" class="bg-[#161616] border border-[#2E2E2E] rounded-lg px-2 py-1 text-[11px] text-[#EFECE6]">
-                                    <option value="all" ${field.conditional_logic.match === 'all' ? 'selected' : ''}>Match ALL rules</option>
-                                    <option value="any" ${field.conditional_logic.match === 'any' ? 'selected' : ''}>Match ANY rule</option>
+                                <select data-cond-match="${escapeHtml(field.id)}" class="bg-[#161616] border border-[#2E2E2E] rounded-lg px-2.5 py-1 text-[11px] font-bold text-[#EFECE6] cursor-pointer">
+                                    <option value="all" ${field.conditional_logic.match === 'all' ? 'selected' : ''}>Match ALL conditions (AND)</option>
+                                    <option value="any" ${field.conditional_logic.match === 'any' ? 'selected' : ''}>Match ANY condition (OR)</option>
                                 </select>
                             ` : ''}
                         </div>
 
                         ${field.conditional_logic?.enabled ? `
-                            <div class="space-y-2 pl-2">
+                            <div class="space-y-2.5 pl-1">
                                 ${priorFields.length === 0 ? `<p class="text-[11px] text-[#D97706]">Add another question first to create a condition.</p>` : `
-                                    ${(field.conditional_logic.rules || []).map((rule, rIdx) => `
-                                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                                            <select data-cond-rule-prop="${escapeHtml(field.id)}" data-ridx="${rIdx}" data-rprop="fieldId" class="sm:col-span-4 bg-[#161616] border border-[#2E2E2E] rounded-lg px-2.5 py-1.5 text-xs text-[#EFECE6]">
-                                                ${priorFields.map((pf) => `<option value="${escapeHtml(pf.id)}" ${rule.fieldId === pf.id ? 'selected' : ''}>${escapeHtml(pf.label)}</option>`).join('')}
-                                            </select>
-                                            <select data-cond-rule-prop="${escapeHtml(field.id)}" data-ridx="${rIdx}" data-rprop="operator" class="sm:col-span-3 bg-[#161616] border border-[#2E2E2E] rounded-lg px-2.5 py-1.5 text-xs text-[#EFECE6]">
-                                                ${CONDITION_OPERATORS.map((op) => `<option value="${op.id}" ${rule.operator === op.id ? 'selected' : ''}>${op.label}</option>`).join('')}
-                                            </select>
-                                            <input type="text" data-cond-rule-prop="${escapeHtml(field.id)}" data-ridx="${rIdx}" data-rprop="value" value="${escapeHtml(rule.value ?? '')}" placeholder="Value" ${rule.operator === 'is_empty' || rule.operator === 'not_empty' ? 'disabled' : ''} class="sm:col-span-4 bg-[#161616] border border-[#2E2E2E] rounded-lg px-2.5 py-1.5 text-xs text-[#EFECE6] disabled:opacity-40">
-                                            <button type="button" data-del-cond-rule="${escapeHtml(field.id)}" data-ridx="${rIdx}" class="sm:col-span-1 p-1.5 text-[#DC2626] hover:bg-[#222222] rounded-lg justify-self-end" aria-label="Remove rule">
-                                                <i class="fas fa-times text-xs"></i>
-                                            </button>
-                                        </div>
-                                    `).join('')}
-                                    <button type="button" data-add-cond-rule="${escapeHtml(field.id)}" class="px-2.5 py-1 rounded-lg bg-[#222222] border border-[#2E2E2E] text-[11px] font-bold text-[#EFECE6] hover:border-[#EFECE6]/40">
+                                    ${(field.conditional_logic.rules || []).map((rule, rIdx) => {
+                                        const sourceField = priorFields.find((pf) => pf.id === rule.fieldId) || priorFields[0];
+                                        const validOps = getOperatorsForFieldType(sourceField?.type);
+                                        return `
+                                            <div class="p-3 rounded-xl bg-[#161616]/70 border border-[#2E2E2E] space-y-2">
+                                                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                                                    <select data-cond-rule-prop="${escapeHtml(field.id)}" data-ridx="${rIdx}" data-rprop="fieldId" class="sm:col-span-4 bg-[#0D0D0D] border border-[#2E2E2E] rounded-lg px-2.5 py-1.5 text-xs text-[#EFECE6] cursor-pointer">
+                                                        ${priorFields.map((pf) => `<option value="${escapeHtml(pf.id)}" ${sourceField?.id === pf.id ? 'selected' : ''}>${escapeHtml(pf.label)} (${pf.type})</option>`).join('')}
+                                                    </select>
+                                                    <select data-cond-rule-prop="${escapeHtml(field.id)}" data-ridx="${rIdx}" data-rprop="operator" class="sm:col-span-3 bg-[#0D0D0D] border border-[#2E2E2E] rounded-lg px-2.5 py-1.5 text-xs text-[#EFECE6] cursor-pointer">
+                                                        ${validOps.map((op) => `<option value="${op.id}" ${rule.operator === op.id ? 'selected' : ''}>${escapeHtml(op.label)}</option>`).join('')}
+                                                    </select>
+                                                    ${getConditionValueInputMode(sourceField, rule.operator) !== 'choice_multi' ? renderSmartConditionValueControl(field.id, rIdx, rule, sourceField) : `<div class="sm:col-span-4 text-[11px] text-[#8E8E8E] px-2">Pick choices below:</div>`}
+                                                    <button type="button" data-del-cond-rule="${escapeHtml(field.id)}" data-ridx="${rIdx}" class="sm:col-span-1 p-1.5 text-[#DC2626] hover:bg-[#222222] rounded-lg justify-self-end" aria-label="Remove rule">
+                                                        <i class="fas fa-times text-xs"></i>
+                                                    </button>
+                                                </div>
+                                                ${getConditionValueInputMode(sourceField, rule.operator) === 'choice_multi' ? renderSmartConditionValueControl(field.id, rIdx, rule, sourceField) : ''}
+                                            </div>
+                                        `;
+                                    }).join('')}
+                                    <button type="button" data-add-cond-rule="${escapeHtml(field.id)}" class="px-2.5 py-1.5 rounded-lg bg-[#222222] border border-[#2E2E2E] text-[11px] font-bold text-[#EFECE6] hover:border-[#EFECE6]/40">
                                         <i class="fas fa-plus mr-1"></i>Add Condition Rule
                                     </button>
-                                ` }
+                                `}
                             </div>
                         ` : ''}
                     </div>
@@ -945,14 +1344,14 @@ function renderFieldValidationConfig(field) {
     return '';
 }
 
-function renderSectionBranchingEditor(section, sections, allFields) {
+function renderSectionBranchingEditor(section, sections) {
     const rule = section.next_section_rule || { default_target: 'next', branches: [] };
     const targetOptions = [
         { id: 'next', label: 'Continue to next section' },
         { id: 'submit', label: 'Submit form directly' },
         ...sections
             .filter((s) => s.id !== section.id)
-            .map((s, i) => ({ id: s.id, label: `Jump to: ${s.title}` }))
+            .map((s) => ({ id: s.id, label: `Jump to: ${s.title}` }))
     ];
 
     return `
@@ -967,21 +1366,35 @@ function renderSectionBranchingEditor(section, sections, allFields) {
                 </select>
             </div>
 
-            ${(rule.branches || []).map((br, bIdx) => `
-                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-[#0D0D0D] p-2.5 rounded-xl border border-[#2E2E2E]">
-                    <select data-sec-branch="${bIdx}" data-bprop="fieldId" class="sm:col-span-3 bg-[#161616] border border-[#2E2E2E] rounded-lg px-2 py-1.5 text-xs text-[#EFECE6]">
-                        ${section.fields.map((f) => `<option value="${escapeHtml(f.id)}" ${br.fieldId === f.id ? 'selected' : ''}>${escapeHtml(f.label)}</option>`).join('')}
-                    </select>
-                    <select data-sec-branch="${bIdx}" data-bprop="operator" class="sm:col-span-3 bg-[#161616] border border-[#2E2E2E] rounded-lg px-2 py-1.5 text-xs text-[#EFECE6]">
-                        ${CONDITION_OPERATORS.map((op) => `<option value="${op.id}" ${br.operator === op.id ? 'selected' : ''}>${op.label}</option>`).join('')}
-                    </select>
-                    <input type="text" data-sec-branch="${bIdx}" data-bprop="value" value="${escapeHtml(br.value ?? '')}" placeholder="Answer value" class="sm:col-span-2 bg-[#161616] border border-[#2E2E2E] rounded-lg px-2 py-1.5 text-xs text-[#EFECE6]">
-                    <select data-sec-branch="${bIdx}" data-bprop="target" class="sm:col-span-3 bg-[#161616] border border-[#2E2E2E] rounded-lg px-2 py-1.5 text-xs text-[#EFECE6]">
-                        ${targetOptions.map((opt) => `<option value="${escapeHtml(opt.id)}" ${br.target === opt.id ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`).join('')}
-                    </select>
-                    <button type="button" data-del-sec-branch="${bIdx}" class="sm:col-span-1 p-1.5 text-[#DC2626] justify-self-end"><i class="fas fa-times text-xs"></i></button>
-                </div>
-            `).join('')}
+            ${(rule.branches || []).map((br, bIdx) => {
+                const brField = section.fields.find((f) => f.id === br.fieldId) || section.fields[0];
+                const brOps = getOperatorsForFieldType(brField?.type);
+                const brMode = getConditionValueInputMode(brField, br.operator);
+                return `
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-[#0D0D0D] p-2.5 rounded-xl border border-[#2E2E2E]">
+                        <select data-sec-branch="${bIdx}" data-bprop="fieldId" class="sm:col-span-3 bg-[#161616] border border-[#2E2E2E] rounded-lg px-2 py-1.5 text-xs text-[#EFECE6]">
+                            ${section.fields.map((f) => `<option value="${escapeHtml(f.id)}" ${brField?.id === f.id ? 'selected' : ''}>${escapeHtml(f.label)}</option>`).join('')}
+                        </select>
+                        <select data-sec-branch="${bIdx}" data-bprop="operator" class="sm:col-span-3 bg-[#161616] border border-[#2E2E2E] rounded-lg px-2 py-1.5 text-xs text-[#EFECE6]">
+                            ${brOps.map((op) => `<option value="${op.id}" ${br.operator === op.id ? 'selected' : ''}>${escapeHtml(op.label)}</option>`).join('')}
+                        </select>
+                        ${brMode === 'choice_single' || brMode === 'choice_multi' ? `
+                            <select data-sec-branch="${bIdx}" data-bprop="value" class="sm:col-span-2 bg-[#161616] border border-[#2E2E2E] rounded-lg px-2 py-1.5 text-xs text-[#EFECE6]">
+                                <option value="">Select option...</option>
+                                ${(brField?.options || []).map((opt) => `<option value="${escapeHtml(opt)}" ${String(br.value ?? '') === opt ? 'selected' : ''}>${escapeHtml(opt)}</option>`).join('')}
+                            </select>
+                        ` : brMode === 'date' ? `
+                            <input type="date" data-sec-branch="${bIdx}" data-bprop="value" value="${escapeHtml(br.value ?? '')}" class="sm:col-span-2 bg-[#161616] border border-[#2E2E2E] rounded-lg px-2 py-1.5 text-xs font-mono text-[#EFECE6]">
+                        ` : `
+                            <input type="text" data-sec-branch="${bIdx}" data-bprop="value" value="${escapeHtml(br.value ?? '')}" placeholder="Answer value" ${brMode === 'none' ? 'disabled' : ''} class="sm:col-span-2 bg-[#161616] border border-[#2E2E2E] rounded-lg px-2 py-1.5 text-xs text-[#EFECE6] disabled:opacity-40">
+                        `}
+                        <select data-sec-branch="${bIdx}" data-bprop="target" class="sm:col-span-3 bg-[#161616] border border-[#2E2E2E] rounded-lg px-2 py-1.5 text-xs text-[#EFECE6]">
+                            ${targetOptions.map((opt) => `<option value="${escapeHtml(opt.id)}" ${br.target === opt.id ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`).join('')}
+                        </select>
+                        <button type="button" data-del-sec-branch="${bIdx}" class="sm:col-span-1 p-1.5 text-[#DC2626] justify-self-end"><i class="fas fa-times text-xs"></i></button>
+                    </div>
+                `;
+            }).join('')}
 
             ${section.fields.length > 0 ? `
                 <button type="button" id="btn-add-sec-branch" class="px-3 py-1.5 rounded-lg bg-[#222222] border border-[#2E2E2E] text-[11px] font-bold text-[#EFECE6] hover:border-[#EFECE6]/40">
@@ -1064,17 +1477,25 @@ function renderStudioAccess(draft, shareUrl) {
             <!-- Rules, Schedule, Quota & Notifications -->
             <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-6 space-y-5">
                 <div class="space-y-1">
-                    <h3 class="text-base font-bold text-[#EFECE6]">Rules, Schedule &amp; Notifications</h3>
-                    <p class="text-xs text-[#8E8E8E]">Configure limits, submission windows, and automated alerts.</p>
+                    <h3 class="text-base font-bold text-[#EFECE6]">Rules, Schedule &amp; Response Editing</h3>
+                    <p class="text-xs text-[#8E8E8E]">Configure submission limits, response editing, opening/closing schedule, and alerts.</p>
                 </div>
 
                 <div class="space-y-3">
                     <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#0D0D0D] border border-[#2E2E2E] cursor-pointer">
                         <div>
                             <p class="text-xs font-bold text-[#EFECE6]">Limit to 1 response per user</p>
-                            <p class="text-[11px] text-[#8E8E8E]">Prevent duplicate submissions from the same account or browser.</p>
+                            <p class="text-[11px] text-[#8E8E8E]">When enabled, each user can only submit once. When disabled, users can submit multiple times.</p>
                         </div>
                         <input id="rule-single-sub" type="checkbox" ${draft.single_submission ? 'checked' : ''} class="w-4 h-4 accent-[#EFECE6]">
+                    </label>
+
+                    <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#0D0D0D] border border-[#2E2E2E] cursor-pointer">
+                        <div>
+                            <p class="text-xs font-bold text-[#EFECE6]">Allow respondents to edit their response after submitting</p>
+                            <p class="text-[11px] text-[#8E8E8E]">Respondents returning to the form link can view and update their submitted answers while the form is open.</p>
+                        </div>
+                        <input id="rule-allow-edit" type="checkbox" ${draft.allow_edit_after_submit ? 'checked' : ''} class="w-4 h-4 accent-[#EFECE6]">
                     </label>
 
                     <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#0D0D0D] border border-[#2E2E2E] cursor-pointer">
@@ -1113,7 +1534,7 @@ function renderStudioAccess(draft, shareUrl) {
                     <div>
                         <label for="rule-status" class="block text-xs font-bold text-[#8E8E8E] mb-1">Form Status</label>
                         <select id="rule-status" class="w-full bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl px-3 py-2 text-xs text-[#EFECE6] cursor-pointer">
-                            <option value="draft" ${draft.status === 'draft' ? 'selected' : ''}>Draft (Hidden)</option>
+                            <option value="draft" ${draft.status === 'draft' ? 'selected' : ''}>Draft (Not Yet Open)</option>
                             <option value="published" ${draft.status === 'published' ? 'selected' : ''}>Published (Live)</option>
                             <option value="closed" ${draft.status === 'closed' ? 'selected' : ''}>Closed</option>
                             <option value="archived" ${draft.status === 'archived' ? 'selected' : ''}>Archived</option>
@@ -1130,7 +1551,7 @@ function renderStudioAccess(draft, shareUrl) {
     `;
 }
 
-function renderStudioPreview(draft) {
+function renderStudioPreview() {
     return `
         <div class="max-w-3xl mx-auto">
             <div id="studio-live-preview-mount"></div>
@@ -1140,6 +1561,7 @@ function renderStudioPreview(draft) {
 
 function bindStudioEvents(root) {
     const draft = state.draft;
+    draft.schema_json = normalizeFormSchema(draft.schema_json);
     const sections = draft.schema_json.sections;
     const activeSec = sections[state.activeSectionIndex];
 
@@ -1155,8 +1577,12 @@ function bindStudioEvents(root) {
         });
     });
 
-    root.querySelector('#btn-save-draft')?.addEventListener('click', () => saveStudioForm(null));
-    root.querySelector('#btn-publish-form')?.addEventListener('click', () => saveStudioForm('published'));
+    root.querySelectorAll('[data-save-draft-btn]').forEach((btn) => {
+        btn.addEventListener('click', () => saveStudioForm(null));
+    });
+    root.querySelectorAll('[data-publish-form-btn]').forEach((btn) => {
+        btn.addEventListener('click', () => saveStudioForm('published'));
+    });
 
     if (state.studioTab === 'preview') {
         const mount = root.querySelector('#studio-live-preview-mount');
@@ -1193,6 +1619,7 @@ function bindStudioEvents(root) {
             });
         });
         root.querySelector('#rule-single-sub')?.addEventListener('change', (e) => { draft.single_submission = e.target.checked; });
+        root.querySelector('#rule-allow-edit')?.addEventListener('change', (e) => { draft.allow_edit_after_submit = e.target.checked; });
         root.querySelector('#rule-autofill')?.addEventListener('change', (e) => { draft.require_profile_autofill = e.target.checked; });
         root.querySelector('#rule-notify')?.addEventListener('change', (e) => { draft.notify_on_submit = e.target.checked; });
         root.querySelector('#rule-starts-at')?.addEventListener('change', (e) => {
@@ -1221,6 +1648,63 @@ function bindStudioEvents(root) {
 
     root.querySelector('#studio-form-desc')?.addEventListener('input', (e) => {
         draft.description = e.target.value;
+    });
+
+    // Header Branding Events
+    const hdr = draft.schema_json.header;
+    root.querySelector('#studio-header-cover-url')?.addEventListener('change', (e) => {
+        hdr.cover_image_url = e.target.value.trim();
+        render();
+    });
+    root.querySelector('#studio-header-cover-file')?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const url = await uploadFormMediaAsset(file, 'covers');
+        if (url) {
+            hdr.cover_image_url = url;
+            render();
+        }
+    });
+    root.querySelector('#btn-clear-header-cover')?.addEventListener('click', () => {
+        hdr.cover_image_url = '';
+        render();
+    });
+
+    root.querySelectorAll('[data-header-icon-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const mode = btn.getAttribute('data-header-icon-mode');
+            hdr.icon_mode = mode;
+            if (mode === 'fontawesome' && (!hdr.icon_value || !hdr.icon_value.startsWith('fa-'))) {
+                hdr.icon_value = 'fa-clipboard-list';
+            }
+            render();
+        });
+    });
+
+    root.querySelectorAll('[data-pick-preset-icon]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            hdr.icon_mode = 'fontawesome';
+            hdr.icon_value = btn.getAttribute('data-pick-preset-icon');
+            render();
+        });
+    });
+
+    root.querySelector('#studio-header-fa-input')?.addEventListener('input', (e) => {
+        hdr.icon_value = e.target.value.trim() || 'fa-clipboard-list';
+    });
+
+    root.querySelector('#studio-header-custom-icon-url')?.addEventListener('change', (e) => {
+        hdr.icon_value = e.target.value.trim();
+        render();
+    });
+    root.querySelector('#studio-header-custom-icon-file')?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const url = await uploadFormMediaAsset(file, 'icons');
+        if (url) {
+            hdr.icon_value = url;
+            render();
+        }
     });
 
     root.querySelectorAll('[data-select-section]').forEach((btn) => {
@@ -1278,10 +1762,11 @@ function bindStudioEvents(root) {
         });
         root.querySelector('#btn-add-sec-branch')?.addEventListener('click', () => {
             if (!activeSec.fields.length) return;
+            const firstFld = activeSec.fields[0];
             activeSec.next_section_rule.branches.push({
-                fieldId: activeSec.fields[0].id,
+                fieldId: firstFld.id,
                 operator: 'equals',
-                value: '',
+                value: firstFld.options?.[0] || '',
                 target: 'next'
             });
             render();
@@ -1291,8 +1776,11 @@ function bindStudioEvents(root) {
             el.addEventListener(evtType, () => {
                 const idx = Number(el.getAttribute('data-sec-branch'));
                 const prop = el.getAttribute('data-bprop');
-                if (activeSec.next_section_rule.branches[idx]) {
-                    activeSec.next_section_rule.branches[idx][prop] = el.value;
+                const br = activeSec.next_section_rule.branches[idx];
+                if (!br) return;
+                br[prop] = el.value;
+                if (prop === 'fieldId' || prop === 'operator') {
+                    render();
                 }
             });
         });
@@ -1367,7 +1855,6 @@ function bindStudioEvents(root) {
         });
     });
 
-    // Field property inputs
     const findField = (id) => activeSec?.fields.find((f) => f.id === id);
 
     root.querySelectorAll('[data-fld-prop]').forEach((el) => {
@@ -1382,6 +1869,37 @@ function bindStudioEvents(root) {
         });
     });
 
+    // Question Image Events
+    root.querySelectorAll('[data-fld-image-url]').forEach((inp) => {
+        inp.addEventListener('change', () => {
+            const fld = findField(inp.getAttribute('data-fld-image-url'));
+            if (!fld) return;
+            fld.image_url = inp.value.trim();
+            render();
+        });
+    });
+    root.querySelectorAll('[data-fld-image-file]').forEach((inp) => {
+        inp.addEventListener('change', async () => {
+            const fld = findField(inp.getAttribute('data-fld-image-file'));
+            const file = inp.files?.[0];
+            if (!fld || !file) return;
+            const url = await uploadFormMediaAsset(file, 'questions');
+            if (url) {
+                fld.image_url = url;
+                render();
+            }
+        });
+    });
+    root.querySelectorAll('[data-clear-fld-image]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const fld = findField(btn.getAttribute('data-clear-fld-image'));
+            if (fld) {
+                fld.image_url = '';
+                render();
+            }
+        });
+    });
+
     root.querySelectorAll('[data-fld-type]').forEach((sel) => {
         sel.addEventListener('change', () => {
             const fld = findField(sel.getAttribute('data-fld-type'));
@@ -1391,6 +1909,7 @@ function bindStudioEvents(root) {
             const meta = FIELD_TYPES.find((t) => t.type === fld.type);
             if (meta?.hasOptions && (!fld.options || fld.options.length === 0)) {
                 fld.options = ['Option 1', 'Option 2'];
+                fld.option_images = ['', ''];
             }
             fld.validation = replacement.validation;
             render();
@@ -1412,7 +1931,9 @@ function bindStudioEvents(root) {
             const fld = findField(btn.getAttribute('data-add-opt'));
             if (!fld) return;
             fld.options = fld.options || [];
+            fld.option_images = fld.option_images || [];
             fld.options.push(`Option ${fld.options.length + 1}`);
+            fld.option_images.push('');
             render();
         });
     });
@@ -1427,12 +1948,53 @@ function bindStudioEvents(root) {
         });
     });
 
+    root.querySelectorAll('[data-opt-image-url]').forEach((inp) => {
+        inp.addEventListener('change', () => {
+            const fld = findField(inp.getAttribute('data-opt-image-url'));
+            const oIdx = Number(inp.getAttribute('data-opt-idx'));
+            if (fld) {
+                fld.option_images = fld.option_images || [];
+                fld.option_images[oIdx] = inp.value.trim();
+                render();
+            }
+        });
+    });
+
+    root.querySelectorAll('[data-opt-image-file]').forEach((inp) => {
+        inp.addEventListener('change', async () => {
+            const fld = findField(inp.getAttribute('data-opt-image-file'));
+            const oIdx = Number(inp.getAttribute('data-opt-idx'));
+            const file = inp.files?.[0];
+            if (!fld || !file) return;
+            const url = await uploadFormMediaAsset(file, 'options');
+            if (url) {
+                fld.option_images = fld.option_images || [];
+                fld.option_images[oIdx] = url;
+                render();
+            }
+        });
+    });
+
+    root.querySelectorAll('[data-clear-opt-image]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const fld = findField(btn.getAttribute('data-clear-opt-image'));
+            const oIdx = Number(btn.getAttribute('data-opt-idx'));
+            if (fld && Array.isArray(fld.option_images)) {
+                fld.option_images[oIdx] = '';
+                render();
+            }
+        });
+    });
+
     root.querySelectorAll('[data-del-opt]').forEach((btn) => {
         btn.addEventListener('click', () => {
             const fld = findField(btn.getAttribute('data-del-opt'));
             const oIdx = Number(btn.getAttribute('data-opt-idx'));
             if (fld && Array.isArray(fld.options) && fld.options.length > 1) {
                 fld.options.splice(oIdx, 1);
+                if (Array.isArray(fld.option_images)) {
+                    fld.option_images.splice(oIdx, 1);
+                }
                 render();
             }
         });
@@ -1465,6 +2027,7 @@ function bindStudioEvents(root) {
         });
     });
 
+    // Smart Conditional Visibility Events
     root.querySelectorAll('[data-cond-toggle]').forEach((chk) => {
         chk.addEventListener('change', () => {
             const fld = findField(chk.getAttribute('data-cond-toggle'));
@@ -1473,7 +2036,10 @@ function bindStudioEvents(root) {
             fld.conditional_logic = fld.conditional_logic || { enabled: false, match: 'all', rules: [] };
             fld.conditional_logic.enabled = chk.checked;
             if (chk.checked && fld.conditional_logic.rules.length === 0 && allFields.length > 0) {
-                fld.conditional_logic.rules.push({ fieldId: allFields[0].id, operator: 'equals', value: '' });
+                const src = allFields[0];
+                const defaultOp = getOperatorsForFieldType(src.type)[0]?.id || 'equals';
+                const defaultVal = (src.options && src.options.length > 0) ? src.options[0] : '';
+                fld.conditional_logic.rules.push({ fieldId: src.id, operator: defaultOp, value: defaultVal });
             }
             render();
         });
@@ -1491,28 +2057,94 @@ function bindStudioEvents(root) {
             const fld = findField(btn.getAttribute('data-add-cond-rule'));
             const allFields = getAllFieldsFromSchema(draft.schema_json).filter((f) => f.id !== fld?.id);
             if (!fld || !allFields.length) return;
-            fld.conditional_logic.rules.push({ fieldId: allFields[0].id, operator: 'equals', value: '' });
+            const src = allFields[0];
+            const defaultOp = getOperatorsForFieldType(src.type)[0]?.id || 'equals';
+            const defaultVal = (src.options && src.options.length > 0) ? src.options[0] : '';
+            fld.conditional_logic.rules.push({ fieldId: src.id, operator: defaultOp, value: defaultVal });
             render();
         });
     });
 
     root.querySelectorAll('[data-cond-rule-prop]').forEach((el) => {
-        const evt = el.tagName === 'SELECT' ? 'change' : 'input';
+        const evt = el.tagName === 'SELECT' || el.type === 'date' || el.type === 'time' || el.type === 'datetime-local' ? 'change' : 'input';
         el.addEventListener(evt, () => {
             const fld = findField(el.getAttribute('data-cond-rule-prop'));
             const rIdx = Number(el.getAttribute('data-ridx'));
             const rProp = el.getAttribute('data-rprop');
-            if (fld?.conditional_logic?.rules?.[rIdx]) {
-                fld.conditional_logic.rules[rIdx][rProp] = el.value;
-                if (rProp === 'operator') render();
+            const rule = fld?.conditional_logic?.rules?.[rIdx];
+            if (!rule) return;
+
+            const allFields = getAllFieldsFromSchema(draft.schema_json).filter((f) => f.id !== fld.id);
+
+            if (rProp === 'fieldId') {
+                rule.fieldId = el.value;
+                const newSrc = allFields.find((f) => f.id === el.value);
+                const validOps = getOperatorsForFieldType(newSrc?.type);
+                if (!validOps.some((o) => o.id === rule.operator)) {
+                    rule.operator = validOps[0]?.id || 'equals';
+                }
+                const newMode = getConditionValueInputMode(newSrc, rule.operator);
+                if (newMode === 'choice_single') {
+                    rule.value = newSrc?.options?.[0] || '';
+                } else if (newMode === 'choice_multi') {
+                    rule.value = newSrc?.options?.[0] ? [newSrc.options[0]] : [];
+                } else {
+                    rule.value = '';
+                }
+                render();
+                return;
             }
+
+            if (rProp === 'operator') {
+                rule.operator = el.value;
+                const src = allFields.find((f) => f.id === rule.fieldId);
+                const newMode = getConditionValueInputMode(src, rule.operator);
+                if (newMode === 'choice_multi') {
+                    if (!Array.isArray(rule.value)) {
+                        rule.value = rule.value ? [String(rule.value)] : (src?.options?.[0] ? [src.options[0]] : []);
+                    }
+                } else if (newMode === 'choice_single') {
+                    if (Array.isArray(rule.value)) {
+                        rule.value = rule.value[0] || src?.options?.[0] || '';
+                    } else if (!src?.options?.includes(rule.value)) {
+                        rule.value = src?.options?.[0] || '';
+                    }
+                } else if (newMode === 'none') {
+                    rule.value = '';
+                }
+                render();
+                return;
+            }
+
+            rule[rProp] = el.value;
+        });
+    });
+
+    root.querySelectorAll('[data-cond-multi-choice]').forEach((chk) => {
+        chk.addEventListener('change', () => {
+            const fld = findField(chk.getAttribute('data-cond-multi-choice'));
+            const rIdx = Number(chk.getAttribute('data-ridx'));
+            const rule = fld?.conditional_logic?.rules?.[rIdx];
+            if (!rule) return;
+            const current = Array.isArray(rule.value)
+                ? [...rule.value]
+                : String(rule.value ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+            const val = chk.value;
+            if (chk.checked) {
+                if (!current.includes(val)) current.push(val);
+            } else {
+                const idx = current.indexOf(val);
+                if (idx !== -1) current.splice(idx, 1);
+            }
+            rule.value = current;
+            render();
         });
     });
 
     root.querySelectorAll('[data-del-cond-rule]').forEach((btn) => {
         btn.addEventListener('click', () => {
             const fld = findField(btn.getAttribute('data-del-cond-rule'));
-            const rIdx = Number(btn.getAttribute('data-del-cond-rule') ? btn.getAttribute('data-ridx') : -1);
+            const rIdx = Number(btn.getAttribute('data-ridx'));
             if (fld?.conditional_logic?.rules) {
                 fld.conditional_logic.rules.splice(rIdx, 1);
                 render();
@@ -1606,115 +2238,123 @@ function renderResponsesHub(root) {
     const shareUrl = getFormShareUrl(form.slug);
 
     root.innerHTML = `
-        <div class="space-y-5">
-            <!-- Breadcrumb & Export Top Bar -->
-            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div class="flex items-center gap-3 min-w-0">
-                    <button type="button" id="btn-resp-back" class="w-9 h-9 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[#EFECE6] hover:border-[#EFECE6]/40 flex items-center justify-center shrink-0" aria-label="Back to forms list">
+        <div class="space-y-3 sm:space-y-5">
+            <!-- Compact Breadcrumb & Export Top Bar -->
+            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-3.5 sm:p-5 space-y-2.5 lg:space-y-0 lg:flex lg:items-center lg:justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <button type="button" id="btn-resp-back" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[#EFECE6] hover:border-[#EFECE6]/40 flex items-center justify-center shrink-0" aria-label="Back to forms list">
                         <i class="fas fa-arrow-left text-xs"></i>
                     </button>
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-2 text-[11px] text-[#8E8E8E]">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-[#8E8E8E]">
                             <span>Forms</span>
                             <span aria-hidden="true">/</span>
-                            <span class="truncate max-w-[200px]">${escapeHtml(form.title)}</span>
+                            <span class="truncate max-w-[160px] sm:max-w-[240px]">${escapeHtml(form.title)}</span>
                             <span aria-hidden="true">/</span>
                             <span>Responses</span>
                         </div>
-                        <h2 class="text-lg sm:text-xl font-extrabold text-[#EFECE6] font-display truncate">${escapeHtml(form.title)} — Responses</h2>
+                        <h2 class="text-sm sm:text-xl font-extrabold text-[#EFECE6] font-display truncate">${escapeHtml(form.title)} — Responses</h2>
                     </div>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2 shrink-0">
-                    <button type="button" id="btn-resp-copy-link" class="px-3 py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap">
-                        <i class="fas fa-link mr-1.5"></i>Copy Link
+                <div class="grid grid-cols-4 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+                    <button type="button" id="btn-resp-copy-link" class="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[11px] sm:text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap text-center">
+                        <i class="fas fa-link mr-1"></i>Link
                     </button>
-                    <button type="button" id="btn-export-xlsx" class="px-3 py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap">
-                        <i class="fas fa-file-excel mr-1.5 text-[#16A34A]"></i>Excel (.xlsx)
+                    <button type="button" id="btn-export-xlsx" class="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[11px] sm:text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap text-center">
+                        <i class="fas fa-file-excel mr-1 text-[#16A34A]"></i>Excel
                     </button>
-                    <button type="button" id="btn-export-csv" class="px-3 py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap">
-                        <i class="fas fa-file-csv mr-1.5"></i>CSV
+                    <button type="button" id="btn-export-csv" class="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[11px] sm:text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap text-center">
+                        <i class="fas fa-file-csv mr-1"></i>CSV
                     </button>
-                    <button type="button" id="btn-print-summary" class="px-3 py-2 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-xs font-extrabold hover:bg-white whitespace-nowrap">
-                        <i class="fas fa-print mr-1.5"></i>Print / PDF
+                    <button type="button" id="btn-print-summary" class="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-[11px] sm:text-xs font-extrabold hover:bg-white whitespace-nowrap text-center">
+                        <i class="fas fa-print mr-1"></i>PDF
                     </button>
                 </div>
             </div>
 
-            <!-- 4-Column KPI Strip -->
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-4">
-                    <p class="text-xs text-[#8E8E8E]">Filtered / Total</p>
-                    <p class="text-2xl font-bold text-[#EFECE6] font-mono tabular-nums mt-1">${filtered.length} <span class="text-sm text-[#8E8E8E]">/ ${state.submissions.length}</span></p>
+            <!-- Compact 4-Column KPI Strip -->
+            <div class="grid grid-cols-4 gap-2 sm:gap-4">
+                <div class="bg-[#161616] border border-[#2E2E2E] rounded-xl sm:rounded-2xl p-2.5 sm:p-4">
+                    <p class="text-[10px] sm:text-xs text-[#8E8E8E] truncate">
+                        <span class="sm:hidden">Total</span>
+                        <span class="hidden sm:inline">Filtered / Total</span>
+                    </p>
+                    <p class="text-base sm:text-2xl font-bold text-[#EFECE6] font-mono tabular-nums mt-0.5">${filtered.length}<span class="text-xs sm:text-sm text-[#8E8E8E]">/${state.submissions.length}</span></p>
                 </div>
-                <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-4">
-                    <p class="text-xs text-[#8E8E8E]">Pending Review</p>
-                    <p class="text-2xl font-bold text-[#D97706] font-mono tabular-nums mt-1">${analytics.statusCounts.pending}</p>
+                <div class="bg-[#161616] border border-[#2E2E2E] rounded-xl sm:rounded-2xl p-2.5 sm:p-4">
+                    <p class="text-[10px] sm:text-xs text-[#8E8E8E] truncate">
+                        <span class="sm:hidden">Pending</span>
+                        <span class="hidden sm:inline">Pending Review</span>
+                    </p>
+                    <p class="text-base sm:text-2xl font-bold text-[#D97706] font-mono tabular-nums mt-0.5">${analytics.statusCounts.pending}</p>
                 </div>
-                <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-4">
-                    <p class="text-xs text-[#8E8E8E]">Accepted</p>
-                    <p class="text-2xl font-bold text-[#16A34A] font-mono tabular-nums mt-1">${analytics.statusCounts.accepted}</p>
+                <div class="bg-[#161616] border border-[#2E2E2E] rounded-xl sm:rounded-2xl p-2.5 sm:p-4">
+                    <p class="text-[10px] sm:text-xs text-[#8E8E8E] truncate">Accepted</p>
+                    <p class="text-base sm:text-2xl font-bold text-[#16A34A] font-mono tabular-nums mt-0.5">${analytics.statusCounts.accepted}</p>
                 </div>
-                <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-4">
-                    <p class="text-xs text-[#8E8E8E]">Rejected</p>
-                    <p class="text-2xl font-bold text-[#DC2626] font-mono tabular-nums mt-1">${analytics.statusCounts.rejected}</p>
+                <div class="bg-[#161616] border border-[#2E2E2E] rounded-xl sm:rounded-2xl p-2.5 sm:p-4">
+                    <p class="text-[10px] sm:text-xs text-[#8E8E8E] truncate">Rejected</p>
+                    <p class="text-base sm:text-2xl font-bold text-[#DC2626] font-mono tabular-nums mt-0.5">${analytics.statusCounts.rejected}</p>
                 </div>
             </div>
 
             <!-- View Switcher + Multi-Criteria Filter Bar -->
-            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-4 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div class="inline-flex items-center gap-1 p-1 bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl">
-                        <button type="button" data-resp-tab="grid" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${state.responsesTab === 'grid' ? 'bg-[#EFECE6] text-[#0D0D0D]' : 'text-[#8E8E8E] hover:text-[#EFECE6]'}">
-                            <i class="fas fa-table mr-1.5"></i>Data Table
+            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-3 sm:p-4 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2.5">
+                    <div class="grid grid-cols-2 w-full sm:w-auto sm:inline-flex items-center gap-1 p-1 bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl">
+                        <button type="button" data-resp-tab="grid" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors text-center ${state.responsesTab === 'grid' ? 'bg-[#EFECE6] text-[#0D0D0D]' : 'text-[#8E8E8E] hover:text-[#EFECE6]'}">
+                            <i class="fas fa-table mr-1.5"></i>Responses
                         </button>
-                        <button type="button" data-resp-tab="analytics" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${state.responsesTab === 'analytics' ? 'bg-[#EFECE6] text-[#0D0D0D]' : 'text-[#8E8E8E] hover:text-[#EFECE6]'}">
-                            <i class="fas fa-chart-pie mr-1.5"></i>Question Analytics
+                        <button type="button" data-resp-tab="analytics" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors text-center ${state.responsesTab === 'analytics' ? 'bg-[#EFECE6] text-[#0D0D0D]' : 'text-[#8E8E8E] hover:text-[#EFECE6]'}">
+                            <i class="fas fa-chart-pie mr-1.5"></i>Analytics
                         </button>
                     </div>
 
                     ${state.selectedSubmissionIds.size > 0 ? `
-                        <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <div class="flex flex-wrap items-center gap-1.5 text-xs">
                             <span class="font-mono text-[#EFECE6] font-bold">${state.selectedSubmissionIds.size} selected</span>
-                            <button type="button" data-bulk-status="accepted" class="px-2.5 py-1 rounded-lg bg-[#16A34A]/15 border border-[#16A34A]/40 text-[#16A34A] font-bold">Accept</button>
-                            <button type="button" data-bulk-status="rejected" class="px-2.5 py-1 rounded-lg bg-[#DC2626]/15 border border-[#DC2626]/40 text-[#DC2626] font-bold">Reject</button>
-                            <button type="button" data-bulk-status="pending" class="px-2.5 py-1 rounded-lg bg-[#D97706]/15 border border-[#D97706]/40 text-[#D97706] font-bold">Pending</button>
-                            <button type="button" id="btn-bulk-delete-subs" class="px-2.5 py-1 rounded-lg bg-[#222222] border border-[#2E2E2E] text-[#DC2626] font-bold">Delete</button>
+                            <button type="button" data-bulk-status="accepted" class="px-2 py-1 rounded-lg bg-[#16A34A]/15 border border-[#16A34A]/40 text-[#16A34A] font-bold">Accept</button>
+                            <button type="button" data-bulk-status="rejected" class="px-2 py-1 rounded-lg bg-[#DC2626]/15 border border-[#DC2626]/40 text-[#DC2626] font-bold">Reject</button>
+                            <button type="button" data-bulk-status="pending" class="px-2 py-1 rounded-lg bg-[#D97706]/15 border border-[#D97706]/40 text-[#D97706] font-bold">Pending</button>
+                            <button type="button" id="btn-bulk-delete-subs" class="px-2 py-1 rounded-lg bg-[#222222] border border-[#2E2E2E] text-[#DC2626] font-bold">Delete</button>
                         </div>
                     ` : ''}
                 </div>
 
                 <!-- Filters Row -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
-                    <div class="relative lg:col-span-2">
+                <div class="grid grid-cols-2 lg:grid-cols-6 gap-2">
+                    <div class="relative col-span-2">
                         <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-[#5A5A5A] text-xs"></i>
-                        <input id="resp-filter-search" type="text" value="${escapeHtml(state.respFilters.search)}" placeholder="Search answers, names, emails..." class="w-full bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl pl-8 pr-3 py-2 text-xs text-[#EFECE6] outline-none focus:border-[#EFECE6]">
+                        <input id="resp-filter-search" type="text" value="${escapeHtml(state.respFilters.search)}" placeholder="Search answers, names, emails..." class="w-full bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl pl-8 pr-3 py-1.5 sm:py-2 text-xs text-[#EFECE6] outline-none focus:border-[#EFECE6]">
                     </div>
-                    <select id="resp-filter-status" class="bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl px-3 py-2 text-xs text-[#EFECE6] cursor-pointer">
+                    <select id="resp-filter-status" class="bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs text-[#EFECE6] cursor-pointer">
                         <option value="all" ${state.respFilters.reviewStatus === 'all' ? 'selected' : ''}>Status: All</option>
                         <option value="pending" ${state.respFilters.reviewStatus === 'pending' ? 'selected' : ''}>Pending</option>
                         <option value="accepted" ${state.respFilters.reviewStatus === 'accepted' ? 'selected' : ''}>Accepted</option>
                         <option value="rejected" ${state.respFilters.reviewStatus === 'rejected' ? 'selected' : ''}>Rejected</option>
                     </select>
-                    <select id="resp-filter-role" class="bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl px-3 py-2 text-xs text-[#EFECE6] cursor-pointer">
+                    <select id="resp-filter-role" class="bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs text-[#EFECE6] cursor-pointer">
                         <option value="all" ${state.respFilters.role === 'all' ? 'selected' : ''}>Role: All</option>
                         <option value="student" ${state.respFilters.role === 'student' ? 'selected' : ''}>Student</option>
                         <option value="leader" ${state.respFilters.role === 'leader' ? 'selected' : ''}>Leader</option>
                         <option value="admin" ${state.respFilters.role === 'admin' ? 'selected' : ''}>Admin</option>
                         <option value="guest" ${state.respFilters.role === 'guest' ? 'selected' : ''}>Guest</option>
                     </select>
-                    <input id="resp-filter-from" type="date" value="${escapeHtml(state.respFilters.dateFrom)}" title="Submitted From" class="bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl px-3 py-2 text-xs font-mono text-[#EFECE6]">
-                    <input id="resp-filter-to" type="date" value="${escapeHtml(state.respFilters.dateTo)}" title="Submitted To" class="bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl px-3 py-2 text-xs font-mono text-[#EFECE6]">
+                    <input id="resp-filter-from" type="date" value="${escapeHtml(state.respFilters.dateFrom)}" title="Submitted From" class="bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs font-mono text-[#EFECE6]">
+                    <input id="resp-filter-to" type="date" value="${escapeHtml(state.respFilters.dateTo)}" title="Submitted To" class="bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs font-mono text-[#EFECE6]">
                 </div>
 
                 <!-- Dynamic Question Filter -->
-                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center pt-1">
-                    <select id="resp-filter-field-id" class="sm:col-span-5 bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl px-3 py-2 text-xs text-[#EFECE6] cursor-pointer">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                    <select id="resp-filter-field-id" class="sm:col-span-5 bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs text-[#EFECE6] cursor-pointer">
                         <option value="">Filter by Specific Question...</option>
                         ${fields.map((f) => `<option value="${escapeHtml(f.id)}" ${state.respFilters.fieldId === f.id ? 'selected' : ''}>${escapeHtml(f.label)}</option>`).join('')}
                     </select>
-                    <input id="resp-filter-field-val" type="text" value="${escapeHtml(state.respFilters.fieldValue)}" placeholder="Match answer text or option..." ${state.respFilters.fieldId ? '' : 'disabled'} class="sm:col-span-5 bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl px-3 py-2 text-xs text-[#EFECE6] disabled:opacity-40">
-                    <button type="button" id="btn-resp-reset-filters" class="sm:col-span-2 px-3 py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#8E8E8E] hover:text-[#EFECE6]">Reset Filters</button>
+                    <div class="grid grid-cols-3 sm:col-span-7 gap-2">
+                        <input id="resp-filter-field-val" type="text" value="${escapeHtml(state.respFilters.fieldValue)}" placeholder="Match answer..." ${state.respFilters.fieldId ? '' : 'disabled'} class="col-span-2 bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs text-[#EFECE6] disabled:opacity-40">
+                        <button type="button" id="btn-resp-reset-filters" class="px-2.5 py-1.5 sm:py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#8E8E8E] hover:text-[#EFECE6] whitespace-nowrap">Reset</button>
+                    </div>
                 </div>
             </div>
 
@@ -1732,7 +2372,7 @@ function renderResponsesHub(root) {
 function renderResponsesTable(fields, filtered) {
     if (filtered.length === 0) {
         return `
-            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-12 text-center space-y-2">
+            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-8 sm:p-12 text-center space-y-2">
                 <i class="fas fa-inbox text-2xl text-[#5A5A5A]"></i>
                 <h3 class="text-sm font-bold text-[#EFECE6]">No Responses Found</h3>
                 <p class="text-xs text-[#8E8E8E]">Responses will appear here as soon as users submit this form or adjust your active filters.</p>
@@ -1741,10 +2381,64 @@ function renderResponsesTable(fields, filtered) {
     }
 
     const previewFields = fields.slice(0, 5);
+    const mobilePreviewFields = fields.slice(0, 3);
     const allChecked = filtered.length > 0 && filtered.every((s) => state.selectedSubmissionIds.has(s.id));
 
     return `
-        <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl overflow-hidden">
+        <!-- Mobile Response Cards -->
+        <div class="md:hidden space-y-2.5">
+            ${filtered.map((sub) => {
+                const st = sub.review_status || 'pending';
+                const statusCls = st === 'accepted'
+                    ? 'text-[#16A34A]'
+                    : st === 'rejected'
+                        ? 'text-[#DC2626]'
+                        : 'text-[#D97706]';
+                const statusIcon = st === 'accepted' ? 'fa-check-circle' : st === 'rejected' ? 'fa-times-circle' : 'fa-clock';
+                return `
+                    <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-3.5 space-y-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <label class="flex items-start gap-2.5 min-w-0 flex-1 cursor-pointer">
+                                <input type="checkbox" data-select-sub="${sub.id}" ${state.selectedSubmissionIds.has(sub.id) ? 'checked' : ''} class="w-4 h-4 mt-0.5 accent-[#EFECE6] shrink-0" aria-label="Select response ${sub.id}">
+                                <div class="min-w-0 flex-1">
+                                    <p class="font-bold text-[#EFECE6] text-xs truncate">${escapeHtml(sub.respondent_name || 'Guest Respondent')}</p>
+                                    <p class="text-[11px] text-[#8E8E8E] font-mono truncate">${escapeHtml(sub.respondent_email || sub.respondent_role || 'guest')}</p>
+                                </div>
+                            </label>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#0D0D0D] border border-[#2E2E2E] text-[10px] font-bold capitalize shrink-0 ${statusCls}">
+                                <i class="fas ${statusIcon} text-[9px]"></i>${st}
+                            </span>
+                        </div>
+
+                        ${mobilePreviewFields.length > 0 ? `
+                            <div class="space-y-1.5 pt-2 border-t border-[#2E2E2E]">
+                                ${mobilePreviewFields.map((f) => {
+                                    const raw = sub.answers_json?.[f.id];
+                                    return `
+                                        <div class="flex items-baseline justify-between gap-2 text-[11px]">
+                                            <span class="text-[#8E8E8E] truncate max-w-[45%]">${escapeHtml(f.label)}</span>
+                                            <span class="text-[#EFECE6] font-medium truncate max-w-[55%] text-right">${escapeHtml(formatAnswerDisplay(f, raw))}</span>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        ` : ''}
+
+                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#2E2E2E]">
+                            <span class="text-[10px] font-mono tabular-nums text-[#8E8E8E]">
+                                ${new Date(sub.submitted_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}
+                            </span>
+                            <button type="button" data-inspect-sub="${sub.id}" class="px-3 py-1.5 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40">
+                                Inspect &amp; Review
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('')}
+        </div>
+
+        <!-- Desktop Responses Table -->
+        <div class="hidden md:block bg-[#161616] border border-[#2E2E2E] rounded-2xl overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead class="bg-[#0D0D0D] border-b border-[#2E2E2E] text-[11px] font-bold text-[#8E8E8E]">

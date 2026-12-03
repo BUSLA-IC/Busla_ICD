@@ -16,6 +16,20 @@ export const ADMIN_ROLE_NAMES = [
 export const FORM_STATUSES = ['draft', 'published', 'closed', 'archived'];
 export const ACCESS_MODES = ['public', 'authenticated', 'roles'];
 export const REVIEW_STATUSES = ['pending', 'accepted', 'rejected'];
+export const ZDC_DEFAULT_ICON_PATH = '/assets/icons/zdc-icon-192.png';
+
+export const PRESET_FORM_ICONS = [
+    { id: 'fa-clipboard-list', label: 'Clipboard' },
+    { id: 'fa-microchip', label: 'IC / Microchip' },
+    { id: 'fa-graduation-cap', label: 'Academy' },
+    { id: 'fa-laptop-code', label: 'Engineering' },
+    { id: 'fa-users', label: 'Community' },
+    { id: 'fa-award', label: 'Certificate / Award' },
+    { id: 'fa-rocket', label: 'Launch / Project' },
+    { id: 'fa-poll', label: 'Survey / Poll' },
+    { id: 'fa-calendar-check', label: 'Event Registration' },
+    { id: 'fa-lightbulb', label: 'Ideas & Feedback' }
+];
 
 export const FIELD_TYPES = [
     { type: 'short_text', label: 'Short Answer', icon: 'fa-grip-lines', category: 'Text', hasOptions: false },
@@ -38,13 +52,98 @@ export const FIELD_TYPES = [
 export const CONDITION_OPERATORS = [
     { id: 'equals', label: 'Equals' },
     { id: 'not_equals', label: 'Does not equal' },
-    { id: 'contains', label: 'Contains' },
-    { id: 'not_contains', label: 'Does not contain' },
-    { id: 'is_empty', label: 'Is empty' },
-    { id: 'not_empty', label: 'Is not empty' },
-    { id: 'greater_than', label: 'Greater than' },
-    { id: 'less_than', label: 'Less than' }
+    { id: 'in_list', label: 'Is any of (selected choices)' },
+    { id: 'all_in_list', label: 'Includes all of (selected checkboxes)' },
+    { id: 'not_in_list', label: 'Is none of (selected choices)' },
+    { id: 'contains', label: 'Contains text' },
+    { id: 'not_contains', label: 'Does not contain text' },
+    { id: 'is_empty', label: 'Is empty / unanswered' },
+    { id: 'not_empty', label: 'Is answered (not empty)' },
+    { id: 'greater_than', label: 'Greater than / After' },
+    { id: 'less_than', label: 'Less than / Before' }
 ];
+
+export function getOperatorsForFieldType(fieldType) {
+    switch (fieldType) {
+        case 'radio':
+        case 'select':
+            return [
+                { id: 'equals', label: 'Is equal to' },
+                { id: 'not_equals', label: 'Is not equal to' },
+                { id: 'in_list', label: 'Is any of (multiple choices)' },
+                { id: 'not_in_list', label: 'Is none of' },
+                { id: 'is_empty', label: 'Is unanswered' },
+                { id: 'not_empty', label: 'Is answered' }
+            ];
+        case 'checkbox':
+            return [
+                { id: 'equals', label: 'Includes option' },
+                { id: 'not_equals', label: 'Does not include option' },
+                { id: 'in_list', label: 'Includes ANY of selected options' },
+                { id: 'all_in_list', label: 'Includes ALL of selected options' },
+                { id: 'not_in_list', label: 'Includes NONE of selected options' },
+                { id: 'is_empty', label: 'No checkbox selected' },
+                { id: 'not_empty', label: 'At least one checkbox selected' }
+            ];
+        case 'number':
+        case 'linear_scale':
+        case 'rating':
+            return [
+                { id: 'equals', label: 'Equals (=)' },
+                { id: 'not_equals', label: 'Does not equal (≠)' },
+                { id: 'greater_than', label: 'Greater than (>)' },
+                { id: 'less_than', label: 'Less than (<)' },
+                { id: 'is_empty', label: 'Is unanswered' },
+                { id: 'not_empty', label: 'Is answered' }
+            ];
+        case 'date':
+        case 'time':
+        case 'datetime':
+            return [
+                { id: 'equals', label: 'Is exact date/time' },
+                { id: 'not_equals', label: 'Is not date/time' },
+                { id: 'greater_than', label: 'Is after' },
+                { id: 'less_than', label: 'Is before' },
+                { id: 'is_empty', label: 'Is unanswered' },
+                { id: 'not_empty', label: 'Is answered' }
+            ];
+        case 'file':
+            return [
+                { id: 'not_empty', label: 'File is uploaded' },
+                { id: 'is_empty', label: 'No file uploaded' }
+            ];
+        default:
+            return [
+                { id: 'equals', label: 'Equals' },
+                { id: 'not_equals', label: 'Does not equal' },
+                { id: 'contains', label: 'Contains text' },
+                { id: 'not_contains', label: 'Does not contain text' },
+                { id: 'is_empty', label: 'Is empty' },
+                { id: 'not_empty', label: 'Is not empty' }
+            ];
+    }
+}
+
+export function getConditionValueInputMode(sourceField, operator) {
+    if (!operator || operator === 'is_empty' || operator === 'not_empty') {
+        return 'none';
+    }
+    const type = sourceField?.type || 'short_text';
+    if (type === 'radio' || type === 'select' || type === 'checkbox') {
+        if (operator === 'in_list' || operator === 'all_in_list' || operator === 'not_in_list') {
+            return 'choice_multi';
+        }
+        return 'choice_single';
+    }
+    if (type === 'rating' || type === 'linear_scale') {
+        return 'scale_select';
+    }
+    if (type === 'number') return 'number';
+    if (type === 'date') return 'date';
+    if (type === 'time') return 'time';
+    if (type === 'datetime') return 'datetime';
+    return 'text';
+}
 
 export function escapeHtml(value) {
     return String(value ?? '')
@@ -85,6 +184,14 @@ export function isAdminRole(role, customAdminRoles = []) {
     return customAdminRoles.some((r) => String(r ?? '').toLowerCase().trim() === normalized);
 }
 
+export function createDefaultHeaderConfig() {
+    return {
+        cover_image_url: '',
+        icon_mode: 'zdc', // 'none' | 'zdc' | 'fontawesome' | 'custom'
+        icon_value: 'fa-clipboard-list'
+    };
+}
+
 export function createDefaultField(type = 'short_text', index = 0) {
     const meta = FIELD_TYPES.find((f) => f.type === type) || FIELD_TYPES[0];
     const field = {
@@ -93,8 +200,10 @@ export function createDefaultField(type = 'short_text', index = 0) {
         label: `${meta.label} ${index + 1}`,
         placeholder: '',
         help_text: '',
+        image_url: '',
         required: false,
         options: meta.hasOptions ? ['Option 1', 'Option 2'] : [],
+        option_images: meta.hasOptions ? ['', ''] : [],
         validation: {
             minLength: null,
             maxLength: null,
@@ -161,12 +270,21 @@ export function createDefaultFormDraft() {
         confirmation_message: 'Thank you! Your response has been recorded.',
         schema_version: 1,
         schema_json: {
+            header: createDefaultHeaderConfig(),
             sections: [firstSection]
         }
     };
 }
 
 export function normalizeFormSchema(rawSchema) {
+    const rawHeader = rawSchema?.header || {};
+    const validIconModes = ['none', 'zdc', 'fontawesome', 'custom'];
+    const header = {
+        cover_image_url: String(rawHeader.cover_image_url ?? '').trim(),
+        icon_mode: validIconModes.includes(rawHeader.icon_mode) ? rawHeader.icon_mode : 'none',
+        icon_value: String(rawHeader.icon_value ?? 'fa-clipboard-list').trim()
+    };
+
     const sectionsRaw = Array.isArray(rawSchema?.sections) ? rawSchema.sections : [];
     const sections = sectionsRaw.map((sec, sIdx) => {
         const fieldsRaw = Array.isArray(sec?.fields) ? sec.fields : [];
@@ -174,26 +292,68 @@ export function normalizeFormSchema(rawSchema) {
             const validType = FIELD_TYPES.some((t) => t.type === fld?.type) ? fld.type : 'short_text';
             const meta = FIELD_TYPES.find((t) => t.type === validType);
             const rawOptions = Array.isArray(fld?.options) ? fld.options : [];
-            const options = meta.hasOptions
-                ? rawOptions.map((o) => String(o ?? '').trim()).filter(Boolean)
-                : [];
-            if (meta.hasOptions && options.length === 0) {
-                options.push('Option 1');
+            const rawOptImages = Array.isArray(fld?.option_images) ? fld.option_images : [];
+
+            const options = [];
+            const option_images = [];
+            if (meta.hasOptions) {
+                rawOptions.forEach((o, oIdx) => {
+                    const labelStr = typeof o === 'object' && o !== null ? String(o.label ?? o.value ?? '').trim() : String(o ?? '').trim();
+                    const imgStr = typeof o === 'object' && o !== null
+                        ? String(o.image_url ?? '').trim()
+                        : String(rawOptImages[oIdx] ?? '').trim();
+                    if (labelStr) {
+                        options.push(labelStr);
+                        option_images.push(imgStr);
+                    }
+                });
+                if (options.length === 0) {
+                    options.push('Option 1');
+                    option_images.push('');
+                }
             }
-            const rawRules = Array.isArray(fld?.conditional_logic?.rules) ? fld.conditional_logic.rules : [];
+
+            // Support both conditional_logic and legacy condition property
+            const rawLogic = fld?.conditional_logic || (fld?.condition ? {
+                enabled: Boolean(fld.condition.enabled),
+                match: 'all',
+                rules: [fld.condition]
+            } : {});
+            const rawRules = Array.isArray(rawLogic?.rules) ? rawLogic.rules : [];
+            const normalizedRules = rawRules
+                .filter((r) => r && r.fieldId && r.operator)
+                .map((r) => {
+                    let val = r.value ?? '';
+                    if (Array.isArray(val)) {
+                        val = val.map((v) => String(v ?? '').trim()).filter(Boolean);
+                    } else if (
+                        (r.operator === 'in_list' || r.operator === 'all_in_list' || r.operator === 'not_in_list') &&
+                        typeof val === 'string'
+                    ) {
+                        val = val.split(',').map((s) => s.trim()).filter(Boolean);
+                    }
+                    return {
+                        fieldId: String(r.fieldId),
+                        operator: String(r.operator),
+                        value: val
+                    };
+                });
+
             return {
                 id: String(fld?.id || generateId('fld')),
                 type: validType,
                 label: String(fld?.label ?? `Question ${fIdx + 1}`).trim() || `Question ${fIdx + 1}`,
                 placeholder: String(fld?.placeholder ?? ''),
                 help_text: String(fld?.help_text ?? ''),
+                image_url: String(fld?.image_url ?? '').trim(),
                 required: Boolean(fld?.required),
                 options,
+                option_images,
                 validation: {
                     minLength: fld?.validation?.minLength ?? null,
                     maxLength: fld?.validation?.maxLength ?? null,
                     min: fld?.validation?.min ?? (validType === 'linear_scale' ? 1 : null),
-                    max: fld?.validation?.max ?? (validType === 'linear_scale' ? 5 : validType === 'rating' ? 5 : null),
+                    max: fld?.validation?.max ?? fld?.max ?? (validType === 'linear_scale' ? 5 : validType === 'rating' ? 5 : null),
                     minLabel: String(fld?.validation?.minLabel ?? (validType === 'linear_scale' ? 'Low' : '')),
                     maxLabel: String(fld?.validation?.maxLabel ?? (validType === 'linear_scale' ? 'High' : '')),
                     maxFileSizeMb: fld?.validation?.maxFileSizeMb ?? (validType === 'file' ? 10 : null),
@@ -202,15 +362,9 @@ export function normalizeFormSchema(rawSchema) {
                         : (validType === 'file' ? ['.pdf', '.png', '.jpg', '.jpeg', '.zip', '.docx'] : [])
                 },
                 conditional_logic: {
-                    enabled: Boolean(fld?.conditional_logic?.enabled) && rawRules.length > 0,
-                    match: fld?.conditional_logic?.match === 'any' ? 'any' : 'all',
-                    rules: rawRules
-                        .filter((r) => r && r.fieldId && r.operator)
-                        .map((r) => ({
-                            fieldId: String(r.fieldId),
-                            operator: String(r.operator),
-                            value: r.value ?? ''
-                        }))
+                    enabled: Boolean(rawLogic?.enabled) && normalizedRules.length > 0,
+                    match: rawLogic?.match === 'any' ? 'any' : 'all',
+                    rules: normalizedRules
                 }
             };
         });
@@ -238,7 +392,7 @@ export function normalizeFormSchema(rawSchema) {
         };
     });
 
-    return { sections };
+    return { header, sections };
 }
 
 export function getAllFieldsFromSchema(schema) {
@@ -252,6 +406,48 @@ export function getAllFieldsFromSchema(schema) {
     return list;
 }
 
+function toTargetList(target) {
+    if (Array.isArray(target)) {
+        return target.map((x) => String(x ?? '').trim().toLowerCase()).filter(Boolean);
+    }
+    return String(target ?? '')
+        .split(',')
+        .map((x) => x.trim().toLowerCase())
+        .filter(Boolean);
+}
+
+function toAnswerList(rawVal) {
+    if (Array.isArray(rawVal)) {
+        return rawVal.map((x) => String(x ?? '').trim().toLowerCase()).filter(Boolean);
+    }
+    if (rawVal === null || rawVal === undefined) return [];
+    const s = String(rawVal).trim().toLowerCase();
+    return s ? [s] : [];
+}
+
+function compareOrderableValues(rawVal, target) {
+    if (rawVal === null || rawVal === undefined || rawVal === '' || target === null || target === undefined || target === '') {
+        return null;
+    }
+    const numA = Number(rawVal);
+    const numB = Number(target);
+    if (!Number.isNaN(numA) && !Number.isNaN(numB) && String(rawVal).trim() !== '' && String(target).trim() !== '') {
+        return numA - numB;
+    }
+    // Check ISO date or time strings (e.g. "2026-12-05", "14:30", "2026-12-05T14:30")
+    const strA = String(rawVal).trim();
+    const strB = String(target).trim();
+    if (/^\d{2}:\d{2}/.test(strA) && /^\d{2}:\d{2}/.test(strB)) {
+        return strA.localeCompare(strB);
+    }
+    const dateA = Date.parse(strA);
+    const dateB = Date.parse(strB);
+    if (!Number.isNaN(dateA) && !Number.isNaN(dateB)) {
+        return dateA - dateB;
+    }
+    return strA.localeCompare(strB);
+}
+
 export function evaluateConditionRule(rule, answers = {}) {
     if (!rule || !rule.fieldId || !rule.operator) return true;
     const rawVal = answers[rule.fieldId];
@@ -260,7 +456,7 @@ export function evaluateConditionRule(rule, answers = {}) {
     const isEmptyVal = (v) => {
         if (v === null || v === undefined) return true;
         if (Array.isArray(v)) return v.length === 0;
-        if (typeof v === 'object') return Object.keys(v).length === 0;
+        if (typeof v === 'object') return !(v.name || v.url || Object.keys(v).length > 0);
         return String(v).trim() === '';
     };
 
@@ -270,54 +466,110 @@ export function evaluateConditionRule(rule, answers = {}) {
         case 'not_empty':
             return !isEmptyVal(rawVal);
         case 'equals': {
+            if (isEmptyVal(rawVal)) return false;
+            const targetStr = String(Array.isArray(target) ? (target[0] ?? '') : target).trim().toLowerCase();
             if (Array.isArray(rawVal)) {
-                return rawVal.map((x) => String(x).trim().toLowerCase()).includes(String(target).trim().toLowerCase());
+                return rawVal.map((x) => String(x).trim().toLowerCase()).includes(targetStr);
             }
-            return String(rawVal ?? '').trim().toLowerCase() === String(target).trim().toLowerCase();
+            const numA = Number(rawVal);
+            const numB = Number(targetStr);
+            if (!Number.isNaN(numA) && !Number.isNaN(numB) && targetStr !== '' && String(rawVal).trim() !== '') {
+                return numA === numB;
+            }
+            return String(rawVal ?? '').trim().toLowerCase() === targetStr;
         }
         case 'not_equals': {
+            const targetStr = String(Array.isArray(target) ? (target[0] ?? '') : target).trim().toLowerCase();
             if (Array.isArray(rawVal)) {
-                return !rawVal.map((x) => String(x).trim().toLowerCase()).includes(String(target).trim().toLowerCase());
+                return !rawVal.map((x) => String(x).trim().toLowerCase()).includes(targetStr);
             }
-            return String(rawVal ?? '').trim().toLowerCase() !== String(target).trim().toLowerCase();
+            if (isEmptyVal(rawVal)) return targetStr !== '';
+            const numA = Number(rawVal);
+            const numB = Number(targetStr);
+            if (!Number.isNaN(numA) && !Number.isNaN(numB) && targetStr !== '' && String(rawVal).trim() !== '') {
+                return numA !== numB;
+            }
+            return String(rawVal ?? '').trim().toLowerCase() !== targetStr;
+        }
+        case 'in_list': {
+            const targets = toTargetList(target);
+            if (targets.length === 0) return false;
+            const ansList = toAnswerList(rawVal);
+            if (ansList.length === 0) return false;
+            return ansList.some((a) => targets.includes(a));
+        }
+        case 'all_in_list': {
+            const targets = toTargetList(target);
+            if (targets.length === 0) return false;
+            const ansList = toAnswerList(rawVal);
+            if (ansList.length === 0) return false;
+            return targets.every((t) => ansList.includes(t));
+        }
+        case 'not_in_list': {
+            const targets = toTargetList(target);
+            if (targets.length === 0) return true;
+            const ansList = toAnswerList(rawVal);
+            if (ansList.length === 0) return true;
+            return !ansList.some((a) => targets.includes(a));
         }
         case 'contains': {
+            const needle = String(Array.isArray(target) ? (target[0] ?? '') : target).trim().toLowerCase();
+            if (!needle) return false;
             const hay = Array.isArray(rawVal) ? rawVal.join(' ') : String(rawVal ?? '');
-            return hay.toLowerCase().includes(String(target).trim().toLowerCase());
+            return hay.toLowerCase().includes(needle);
         }
         case 'not_contains': {
+            const needle = String(Array.isArray(target) ? (target[0] ?? '') : target).trim().toLowerCase();
+            if (!needle) return true;
             const hay = Array.isArray(rawVal) ? rawVal.join(' ') : String(rawVal ?? '');
-            return !hay.toLowerCase().includes(String(target).trim().toLowerCase());
+            return !hay.toLowerCase().includes(needle);
         }
         case 'greater_than': {
-            const a = Number(rawVal);
-            const b = Number(target);
-            return !Number.isNaN(a) && !Number.isNaN(b) && a > b;
+            const targetScalar = Array.isArray(target) ? target[0] : target;
+            const diff = compareOrderableValues(rawVal, targetScalar);
+            return diff !== null && diff > 0;
         }
         case 'less_than': {
-            const a = Number(rawVal);
-            const b = Number(target);
-            return !Number.isNaN(a) && !Number.isNaN(b) && a < b;
+            const targetScalar = Array.isArray(target) ? target[0] : target;
+            const diff = compareOrderableValues(rawVal, targetScalar);
+            return diff !== null && diff < 0;
         }
         default:
             return true;
     }
 }
 
-export function isFieldVisible(field, answers = {}) {
+export function isFieldVisible(field, answers = {}, allFieldsMap = null, visited = new Set()) {
+    if (!field) return true;
+    if (field.id && visited.has(field.id)) return true;
     const logic = field?.conditional_logic;
     if (!logic || !logic.enabled || !Array.isArray(logic.rules) || logic.rules.length === 0) {
         return true;
     }
+
+    const nextVisited = new Set(visited);
+    if (field.id) nextVisited.add(field.id);
+
+    const evalSingleRule = (rule) => {
+        if (allFieldsMap && rule?.fieldId && allFieldsMap.has(rule.fieldId)) {
+            const parentField = allFieldsMap.get(rule.fieldId);
+            if (!isFieldVisible(parentField, answers, allFieldsMap, nextVisited)) {
+                return false;
+            }
+        }
+        return evaluateConditionRule(rule, answers);
+    };
+
     if (logic.match === 'any') {
-        return logic.rules.some((rule) => evaluateConditionRule(rule, answers));
+        return logic.rules.some(evalSingleRule);
     }
-    return logic.rules.every((rule) => evaluateConditionRule(rule, answers));
+    return logic.rules.every(evalSingleRule);
 }
 
-export function getVisibleFieldsForSection(section, answers = {}) {
+export function getVisibleFieldsForSection(section, answers = {}, allFieldsMap = null) {
     const fields = Array.isArray(section?.fields) ? section.fields : [];
-    return fields.filter((fld) => isFieldVisible(fld, answers));
+    const map = allFieldsMap || new Map(fields.map((f) => [f.id, f]));
+    return fields.filter((fld) => isFieldVisible(fld, answers, map));
 }
 
 export function resolveNextSectionIndex(sections, currentIndex, answers = {}) {
@@ -453,8 +705,8 @@ export function validateFieldValue(field, value) {
     return { valid: true, error: null };
 }
 
-export function validateSectionAnswers(section, answers = {}) {
-    const visibleFields = getVisibleFieldsForSection(section, answers);
+export function validateSectionAnswers(section, answers = {}, allFieldsMap = null) {
+    const visibleFields = getVisibleFieldsForSection(section, answers, allFieldsMap);
     const errors = {};
     let valid = true;
 
@@ -478,19 +730,29 @@ export function evaluateFormAccess(form, userContext = {}, stats = {}, now = new
     const customAdminRoles = Array.isArray(options.customAdminRoles) ? options.customAdminRoles : [];
     const userIsAdmin = Boolean(userContext?.isAuthenticated) && isAdminRole(userContext.role, customAdminRoles);
 
+    const alreadySubmitted = Boolean(stats?.already_submitted);
+    const userSubmissionCount = Number(stats?.user_submission_count ?? (alreadySubmitted ? 1 : 0));
+    const existingSubmissionId = stats?.existing_submission_id || null;
+    const existingAnswers = stats?.existing_answers && typeof stats.existing_answers === 'object' ? stats.existing_answers : {};
+    const existingSubmittedAt = stats?.existing_submitted_at || null;
+    const totalResponses = Number(stats?.total_responses || 0);
+    const maxResponses = form.max_responses !== null && form.max_responses !== undefined && Number(form.max_responses) > 0
+        ? Number(form.max_responses)
+        : null;
+
     if (!isPreview) {
         if (form.status === 'draft') {
             return {
                 allowed: false,
                 reason: 'not_published',
-                message: 'This form is currently in draft mode and is not accepting responses.'
+                message: 'This form is currently in draft mode and has not been opened for responses yet.'
             };
         }
         if (form.status === 'closed' || form.status === 'archived') {
             return {
                 allowed: false,
                 reason: 'closed',
-                message: 'This form is closed and no longer accepts responses.'
+                message: 'This form has been closed by the organizer and is no longer accepting responses.'
             };
         }
 
@@ -501,7 +763,9 @@ export function evaluateFormAccess(form, userContext = {}, stats = {}, now = new
                 return {
                     allowed: false,
                     reason: 'scheduled_not_started',
-                    message: `This form opens on ${new Date(startMs).toLocaleString('en-US')}.`
+                    startsAt: new Date(startMs).toISOString(),
+                    endsAt: form.ends_at || null,
+                    message: `This form has not opened yet. It is scheduled to open on ${new Date(startMs).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}.`
                 };
             }
         }
@@ -511,18 +775,8 @@ export function evaluateFormAccess(form, userContext = {}, stats = {}, now = new
                 return {
                     allowed: false,
                     reason: 'ended',
-                    message: 'The submission window for this form has ended.'
-                };
-            }
-        }
-
-        if (form.max_responses !== null && form.max_responses !== undefined && Number(form.max_responses) > 0) {
-            const total = Number(stats?.total_responses || 0);
-            if (total >= Number(form.max_responses)) {
-                return {
-                    allowed: false,
-                    reason: 'quota_reached',
-                    message: 'This form has reached its maximum number of responses.'
+                    endsAt: new Date(endMs).toISOString(),
+                    message: `The submission deadline for this form ended on ${new Date(endMs).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}.`
                 };
             }
         }
@@ -562,11 +816,60 @@ export function evaluateFormAccess(form, userContext = {}, stats = {}, now = new
             }
         }
 
-        if (form.single_submission && stats?.already_submitted && !form.allow_edit_after_submit) {
+        // If user already submitted and form is single_submission:
+        // - If editing is allowed, let them edit their existing response even if max_responses is reached!
+        // - If editing is NOT allowed, inform them clearly that they already submitted and editing is locked.
+        if (form.single_submission && alreadySubmitted) {
+            if (form.allow_edit_after_submit) {
+                return {
+                    allowed: true,
+                    reason: 'already_submitted_editable',
+                    canEditExisting: true,
+                    canSubmitNew: false,
+                    userSubmissionCount,
+                    existingSubmissionId,
+                    existingAnswers,
+                    existingSubmittedAt,
+                    message: 'You have already submitted a response to this form. You can review or edit your response below.'
+                };
+            }
             return {
                 allowed: false,
                 reason: 'already_submitted',
-                message: 'You have already submitted a response to this form.'
+                canEditExisting: false,
+                canSubmitNew: false,
+                userSubmissionCount,
+                existingSubmissionId,
+                existingSubmittedAt,
+                message: 'You have already submitted a response to this form. Only one response is permitted and editing is disabled.'
+            };
+        }
+
+        // Check max responses cap for new submissions
+        if (maxResponses !== null && totalResponses >= maxResponses) {
+            // If user already submitted on a multi-submission form that allows editing, let them edit their last response
+            if (alreadySubmitted && form.allow_edit_after_submit) {
+                return {
+                    allowed: true,
+                    reason: 'already_submitted_editable',
+                    canEditExisting: true,
+                    canSubmitNew: false,
+                    userSubmissionCount,
+                    existingSubmissionId,
+                    existingAnswers,
+                    existingSubmittedAt,
+                    totalResponses,
+                    maxResponses,
+                    message: 'This form has reached its maximum capacity for new responses, but you can still edit your previous submission.'
+                };
+            }
+            return {
+                allowed: false,
+                reason: 'quota_reached',
+                totalResponses,
+                maxResponses,
+                userSubmissionCount,
+                message: `This form has reached its maximum capacity of ${maxResponses} responses and is no longer accepting new submissions.`
             };
         }
     }
@@ -575,7 +878,15 @@ export function evaluateFormAccess(form, userContext = {}, stats = {}, now = new
         allowed: true,
         reason: 'ok',
         message: '',
-        existingSubmissionId: stats?.existing_submission_id || null
+        canEditExisting: Boolean(alreadySubmitted && form.allow_edit_after_submit),
+        canSubmitNew: !form.single_submission || !alreadySubmitted,
+        alreadySubmitted,
+        userSubmissionCount,
+        existingSubmissionId,
+        existingAnswers,
+        existingSubmittedAt,
+        totalResponses,
+        maxResponses
     };
 }
 
