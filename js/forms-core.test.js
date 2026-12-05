@@ -17,6 +17,11 @@ import {
     filterSubmissions,
     computeQuestionAnalytics,
     buildExportDataset,
+    getAvailableExportColumns,
+    resolveSubmissionContact,
+    getEmailMergeTags,
+    interpolateEmailTemplate,
+    buildZdcBrandedEmailHtml,
     generateSubmissionUuid,
     formatSubmissionError
 } from './forms-core.js';
@@ -446,4 +451,151 @@ test('generateSubmissionUuid produces unique valid v4 UUIDs and formatSubmission
     const dupMsg = formatSubmissionError(new Error('Only one submission per user is allowed for this form.'));
     assert.match(dupMsg, /already submitted/i);
 });
+
+test('getAvailableExportColumns and buildExportDataset support custom column subsets and ordering', () => {
+    const form = {
+        title: 'Digital IC Design Orientation: Event Registration | ZDC',
+        schema_json: {
+            sections: [
+                {
+                    id: 's1',
+                    title: 'Main',
+                    fields: [
+                        { id: 'q_name', type: 'short_text', label: 'Full Name' },
+                        { id: 'q_email', type: 'email', label: 'Email Address' },
+                        { id: 'q_phone', type: 'phone', label: 'Phone' },
+                        { id: 'q_uni', type: 'short_text', label: 'University' },
+                        { id: 'q_year', type: 'select', label: 'Academic Year' }
+                    ]
+                }
+            ]
+        }
+    };
+
+    const subs = [
+        {
+            id: 'sub_belal',
+            submitted_at: '2026-12-05T15:26:00.000Z',
+            respondent_name: 'Guest',
+            respondent_email: '',
+            respondent_role: 'guest',
+            review_status: 'pending',
+            answers_json: {
+                q_name: 'Belal Hatem Arafat',
+                q_email: 'belal.hatem14@gmail.com',
+                q_phone: '01120619243',
+                q_uni: 'Zagazig University',
+                q_year: '1st Year'
+            }
+        },
+        {
+            id: 'sub_fares',
+            submitted_at: '2026-12-05T14:07:00.000Z',
+            respondent_name: 'Guest',
+            respondent_email: '',
+            respondent_role: 'guest',
+            review_status: 'accepted',
+            answers_json: {
+                q_name: 'فارس محمود',
+                q_email: 'engfares30@gmail.com',
+                q_phone: '01141695893',
+                q_uni: 'Zagazig University',
+                q_year: '2nd Year'
+            }
+        }
+    ];
+
+    const availableCols = getAvailableExportColumns(form);
+    assert.equal(availableCols.filter((c) => c.category === 'meta').length, 7);
+    assert.equal(availableCols.filter((c) => c.category === 'question').length, 5);
+
+    // Custom subset and custom order (only Full Name, Email Address, Academic Year, Review Status)
+    const customExport = buildExportDataset(form, subs, {
+        selectedColumnKeys: ['field:q_name', 'field:q_email', 'field:q_year', 'meta:review_status']
+    });
+
+    assert.deepEqual(customExport.headers, ['Full Name', 'Email Address', 'Academic Year', 'Review Status']);
+    assert.deepEqual(customExport.rows[0], ['Belal Hatem Arafat', 'belal.hatem14@gmail.com', '1st Year', 'pending']);
+    assert.deepEqual(customExport.rows[1], ['فارس محمود', 'engfares30@gmail.com', '2nd Year', 'accepted']);
+
+    // Also verify guest contact resolution populates meta:respondent_name and meta:respondent_email from question fields
+    const defaultExport = buildExportDataset(form, subs);
+    assert.equal(defaultExport.rows[0][2], 'Belal Hatem Arafat');
+    assert.equal(defaultExport.rows[0][3], 'belal.hatem14@gmail.com');
+});
+
+test('resolveSubmissionContact, interpolateEmailTemplate, and buildZdcBrandedEmailHtml personalize emails per respondent', () => {
+    const form = {
+        title: 'Digital IC Design Orientation: Event Registration | ZDC',
+        schema_json: {
+            sections: [
+                {
+                    id: 's1',
+                    title: 'Registration',
+                    fields: [
+                        { id: 'q_name', type: 'short_text', label: 'Full Name' },
+                        { id: 'q_email', type: 'email', label: 'Email Address' },
+                        { id: 'q_uni', type: 'short_text', label: 'University' },
+                        { id: 'q_year', type: 'select', label: 'Academic Year' }
+                    ]
+                }
+            ]
+        }
+    };
+
+    const subBelal = {
+        id: 'sub_1',
+        submitted_at: '2026-12-05T15:26:00.000Z',
+        respondent_name: 'Guest',
+        respondent_email: '',
+        review_status: 'accepted',
+        answers_json: {
+            q_name: 'Belal Hatem Arafat',
+            q_email: 'belal.hatem14@gmail.com',
+            q_uni: 'Zagazig University',
+            q_year: '1st Year'
+        }
+    };
+
+    const contact = resolveSubmissionContact(form, subBelal);
+    assert.equal(contact.name, 'Belal Hatem Arafat');
+    assert.equal(contact.email, 'belal.hatem14@gmail.com');
+
+    const tags = getEmailMergeTags(form);
+    assert.ok(tags.some((t) => t.tag === '{{name}}'));
+    assert.ok(tags.some((t) => t.tag === '{{Full Name}}'));
+    assert.ok(tags.some((t) => t.tag === '{{Academic Year}}'));
+
+    const text = interpolateEmailTemplate(
+        'Welcome {{name}} ({{email}}) from {{University}} - {{Academic Year}}! Status: {{status}}',
+        form,
+        subBelal
+    );
+    assert.equal(
+        text,
+        'Welcome Belal Hatem Arafat (belal.hatem14@gmail.com) from Zagazig University - 1st Year! Status: ACCEPTED'
+    );
+
+    const rendered = buildZdcBrandedEmailHtml({
+        form,
+        submission: subBelal,
+        subject: 'Registration Confirmed for {{name}} — ZDC',
+        badgeText: 'Event Confirmation',
+        heading: 'Welcome aboard, {{Full Name}}!',
+        bodyText: 'Your seat for {{form_title}} is confirmed.\n\nWe look forward to seeing you from {{University}} ({{Academic Year}}).',
+        ctaLabel: 'Join Event Channel',
+        ctaUrl: 'https://chat.whatsapp.com/example',
+        includeSummaryBox: true,
+        summaryFieldIds: ['q_name', 'q_email', 'q_uni', 'q_year']
+    });
+
+    assert.equal(rendered.subject, 'Registration Confirmed for Belal Hatem Arafat — ZDC');
+    assert.equal(rendered.recipientName, 'Belal Hatem Arafat');
+    assert.equal(rendered.recipientEmail, 'belal.hatem14@gmail.com');
+    assert.match(rendered.html, /Welcome aboard, Belal Hatem Arafat!/);
+    assert.match(rendered.html, /Recorded Submission Details/);
+    assert.match(rendered.html, /1st Year/);
+    assert.match(rendered.html, /Join Event Channel/);
+});
+
 

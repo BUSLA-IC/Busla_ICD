@@ -18,7 +18,7 @@ export { shouldSuppressFetchError, formatErrorMessage, markNavigating, isPageUnl
 
 const resilientFetch = createResilientFetch(
     (...args) => fetch(...args),
-    { retryDelayMs: 250, maxRetries: 1 }
+    { retryDelayMs: 300, maxRetries: 2 }
 );
 
 // ============================================================================
@@ -68,7 +68,7 @@ async function handleRequest(request) {
     } catch (err) {
         const msg = formatErrorMessage(err);
         if (!shouldSuppressFetchError(err)) {
-            console.error("Supabase Error:", msg);
+            console.warn("Supabase Request Warning:", msg);
         }
         return { 
             success: false, 

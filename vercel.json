@@ -11,6 +11,14 @@
     {
       "source": "/api/agent/v1/:path*",
       "destination": "/api/agent?__agent_path=:path*"
+    },
+    {
+      "source": "/api/email",
+      "destination": "/api/email"
+    },
+    {
+      "source": "/api/email/:path*",
+      "destination": "/api/email?__email_path=:path*"
     }
   ]
 }

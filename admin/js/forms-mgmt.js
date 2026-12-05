@@ -23,9 +23,14 @@ import {
     filterSubmissions,
     computeQuestionAnalytics,
     buildExportDataset,
+    getAvailableExportColumns,
+    resolveSubmissionContact,
+    getEmailMergeTags,
+    interpolateEmailTemplate,
+    buildZdcBrandedEmailHtml,
     formatAnswerDisplay
-} from '../../js/forms-core.js?v=2.9.0';
-import { mountFormRenderer } from '../../js/form-renderer.js?v=2.9.0';
+} from '../../js/forms-core.js?v=2.10.1';
+import { mountFormRenderer } from '../../js/form-renderer.js?v=2.10.0';
 
 const state = {
     view: 'directory', // 'directory' | 'studio' | 'responses'
@@ -55,6 +60,8 @@ const state = {
     loadingSubmissions: false,
     selectedSubmissionIds: new Set(),
     inspectingSubmission: null,
+    exportModal: null,
+    emailModal: null,
     chartInstances: [],
     respFilters: {
         search: '',
@@ -838,12 +845,15 @@ function renderHeaderBrandingControls(draft) {
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                         ${[
                             { id: 'none', label: 'No Icon', icon: 'fa-ban' },
-                            { id: 'zdc', label: 'ZDC Icon', icon: 'fa-compass' },
+                            { id: 'zdc', label: 'ZDC Icon', isZdcImg: true },
                             { id: 'fontawesome', label: 'Preset Icon', icon: 'fa-icons' },
                             { id: 'custom', label: 'Custom Image', icon: 'fa-image' }
                         ].map((m) => `
                             <button type="button" data-header-icon-mode="${m.id}" class="px-2.5 py-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors ${hdr.icon_mode === m.id ? 'bg-[#222222] text-[#EFECE6] border-[#EFECE6]' : 'bg-[#161616] text-[#8E8E8E] border-[#2E2E2E] hover:text-[#EFECE6]'}">
-                                <i class="fas ${m.icon} text-[10px]"></i><span>${m.label}</span>
+                                ${m.isZdcImg
+                                    ? `<img src="${ZDC_DEFAULT_ICON_PATH}" alt="" class="w-4 h-4 rounded object-contain border border-[#2E2E2E] bg-[#0D0D0D] shrink-0">`
+                                    : `<i class="fas ${m.icon} text-[10px]"></i>`}
+                                <span>${m.label}</span>
                             </button>
                         `).join('')}
                     </div>
@@ -2257,17 +2267,20 @@ function renderResponsesHub(root) {
                     </div>
                 </div>
 
-                <div class="grid grid-cols-4 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+                <div class="grid grid-cols-5 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+                    <button type="button" id="btn-open-email-studio" class="px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-[11px] sm:text-xs font-extrabold hover:bg-white whitespace-nowrap text-center" title="Send Personalized Email to Respondents">
+                        <i class="fas fa-paper-plane mr-1"></i>Email
+                    </button>
                     <button type="button" id="btn-resp-copy-link" class="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[11px] sm:text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap text-center">
                         <i class="fas fa-link mr-1"></i>Link
                     </button>
-                    <button type="button" id="btn-export-xlsx" class="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[11px] sm:text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap text-center">
+                    <button type="button" id="btn-export-xlsx" class="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[11px] sm:text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap text-center" title="Export to Excel with Custom Columns">
                         <i class="fas fa-file-excel mr-1 text-[#16A34A]"></i>Excel
                     </button>
-                    <button type="button" id="btn-export-csv" class="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[11px] sm:text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap text-center">
+                    <button type="button" id="btn-export-csv" class="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[11px] sm:text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap text-center" title="Export to CSV with Custom Columns">
                         <i class="fas fa-file-csv mr-1"></i>CSV
                     </button>
-                    <button type="button" id="btn-print-summary" class="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-[11px] sm:text-xs font-extrabold hover:bg-white whitespace-nowrap text-center">
+                    <button type="button" id="btn-print-summary" class="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[11px] sm:text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap text-center">
                         <i class="fas fa-print mr-1"></i>PDF
                     </button>
                 </div>
@@ -2314,6 +2327,9 @@ function renderResponsesHub(root) {
                     ${state.selectedSubmissionIds.size > 0 ? `
                         <div class="flex flex-wrap items-center gap-1.5 text-xs">
                             <span class="font-mono text-[#EFECE6] font-bold">${state.selectedSubmissionIds.size} selected</span>
+                            <button type="button" id="btn-bulk-email-subs" class="px-2.5 py-1 rounded-lg bg-[#EFECE6] text-[#0D0D0D] font-extrabold hover:bg-white">
+                                <i class="fas fa-paper-plane mr-1"></i>Email Selected
+                            </button>
                             <button type="button" data-bulk-status="accepted" class="px-2 py-1 rounded-lg bg-[#16A34A]/15 border border-[#16A34A]/40 text-[#16A34A] font-bold">Accept</button>
                             <button type="button" data-bulk-status="rejected" class="px-2 py-1 rounded-lg bg-[#DC2626]/15 border border-[#DC2626]/40 text-[#DC2626] font-bold">Reject</button>
                             <button type="button" data-bulk-status="pending" class="px-2 py-1 rounded-lg bg-[#D97706]/15 border border-[#D97706]/40 text-[#D97706] font-bold">Pending</button>
@@ -2360,16 +2376,18 @@ function renderResponsesHub(root) {
 
             ${state.loadingSubmissions ? renderFormsSkeleton() : state.responsesTab === 'analytics'
                 ? renderResponsesAnalytics(analytics)
-                : renderResponsesTable(fields, filtered)}
+                : renderResponsesTable(form, fields, filtered)}
         </div>
 
         ${state.inspectingSubmission ? renderSubmissionInspectorModal(form, fields, state.inspectingSubmission) : ''}
+        ${state.exportModal?.open ? renderExportConfigModal(form, filtered) : ''}
+        ${state.emailModal?.open ? renderEmailCampaignModal(form, filtered) : ''}
     `;
 
     bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl);
 }
 
-function renderResponsesTable(fields, filtered) {
+function renderResponsesTable(form, fields, filtered) {
     if (filtered.length === 0) {
         return `
             <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl p-8 sm:p-12 text-center space-y-2">
@@ -2388,6 +2406,7 @@ function renderResponsesTable(fields, filtered) {
         <!-- Mobile Response Cards -->
         <div class="md:hidden space-y-2.5">
             ${filtered.map((sub) => {
+                const contact = resolveSubmissionContact(form, sub);
                 const st = sub.review_status || 'pending';
                 const statusCls = st === 'accepted'
                     ? 'text-[#16A34A]'
@@ -2401,8 +2420,8 @@ function renderResponsesTable(fields, filtered) {
                             <label class="flex items-start gap-2.5 min-w-0 flex-1 cursor-pointer">
                                 <input type="checkbox" data-select-sub="${sub.id}" ${state.selectedSubmissionIds.has(sub.id) ? 'checked' : ''} class="w-4 h-4 mt-0.5 accent-[#EFECE6] shrink-0" aria-label="Select response ${sub.id}">
                                 <div class="min-w-0 flex-1">
-                                    <p class="font-bold text-[#EFECE6] text-xs truncate">${escapeHtml(sub.respondent_name || 'Guest Respondent')}</p>
-                                    <p class="text-[11px] text-[#8E8E8E] font-mono truncate">${escapeHtml(sub.respondent_email || sub.respondent_role || 'guest')}</p>
+                                    <p class="font-bold text-[#EFECE6] text-xs truncate">${escapeHtml(contact.name || 'Guest Respondent')}</p>
+                                    <p class="text-[11px] text-[#8E8E8E] font-mono truncate">${escapeHtml(contact.email || sub.respondent_role || 'guest')}</p>
                                 </div>
                             </label>
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#0D0D0D] border border-[#2E2E2E] text-[10px] font-bold capitalize shrink-0 ${statusCls}">
@@ -2428,9 +2447,14 @@ function renderResponsesTable(fields, filtered) {
                             <span class="text-[10px] font-mono tabular-nums text-[#8E8E8E]">
                                 ${new Date(sub.submitted_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}
                             </span>
-                            <button type="button" data-inspect-sub="${sub.id}" class="px-3 py-1.5 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40">
-                                Inspect &amp; Review
-                            </button>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" data-email-single-sub="${sub.id}" class="px-2.5 py-1.5 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40" title="Email this respondent">
+                                    <i class="fas fa-paper-plane"></i>
+                                </button>
+                                <button type="button" data-inspect-sub="${sub.id}" class="px-3 py-1.5 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40">
+                                    Inspect &amp; Review
+                                </button>
+                            </div>
                         </div>
                     </div>
                 `;
@@ -2455,6 +2479,7 @@ function renderResponsesTable(fields, filtered) {
                     </thead>
                     <tbody class="divide-y divide-[#2E2E2E] text-xs">
                         ${filtered.map((sub) => {
+                            const contact = resolveSubmissionContact(form, sub);
                             const st = sub.review_status || 'pending';
                             const statusCls = st === 'accepted'
                                 ? 'text-[#16A34A]'
@@ -2468,8 +2493,8 @@ function renderResponsesTable(fields, filtered) {
                                         <input type="checkbox" data-select-sub="${sub.id}" ${state.selectedSubmissionIds.has(sub.id) ? 'checked' : ''} class="w-4 h-4 accent-[#EFECE6]" aria-label="Select response ${sub.id}">
                                     </td>
                                     <td class="py-3 px-3">
-                                        <p class="font-bold text-[#EFECE6] truncate max-w-[170px]">${escapeHtml(sub.respondent_name || 'Guest Respondent')}</p>
-                                        <p class="text-[11px] text-[#8E8E8E] font-mono truncate max-w-[170px]">${escapeHtml(sub.respondent_email || sub.respondent_role || 'guest')}</p>
+                                        <p class="font-bold text-[#EFECE6] truncate max-w-[170px]">${escapeHtml(contact.name || 'Guest Respondent')}</p>
+                                        <p class="text-[11px] text-[#8E8E8E] font-mono truncate max-w-[170px]">${escapeHtml(contact.email || sub.respondent_role || 'guest')}</p>
                                     </td>
                                     <td class="py-3 px-3 font-mono tabular-nums text-[#8E8E8E] whitespace-nowrap">
                                         ${new Date(sub.submitted_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}
@@ -2486,10 +2511,15 @@ function renderResponsesTable(fields, filtered) {
                                             <i class="fas ${statusIcon} text-[11px]"></i>${st}
                                         </span>
                                     </td>
-                                    <td class="py-3 px-3 text-right">
-                                        <button type="button" data-inspect-sub="${sub.id}" class="px-3 py-1.5 rounded-lg bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap">
-                                            Inspect
-                                        </button>
+                                    <td class="py-3 px-3 text-right whitespace-nowrap">
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <button type="button" data-email-single-sub="${sub.id}" class="px-2.5 py-1.5 rounded-lg bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40" title="Send personalized email to ${escapeHtml(contact.name)}">
+                                                <i class="fas fa-paper-plane"></i>
+                                            </button>
+                                            <button type="button" data-inspect-sub="${sub.id}" class="px-3 py-1.5 rounded-lg bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap">
+                                                Inspect
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             `;
@@ -2542,16 +2572,20 @@ function renderResponsesAnalytics(analytics) {
 }
 
 function renderSubmissionInspectorModal(form, fields, sub) {
+    const contact = resolveSubmissionContact(form, sub);
     return `
         <div id="submission-inspector-overlay" class="fixed inset-0 z-[800] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
             <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
                 <div class="p-5 border-b border-[#2E2E2E] flex items-center justify-between gap-3">
                     <div class="min-w-0">
                         <p class="text-[11px] font-mono text-[#8E8E8E]">Submission ID: ${escapeHtml(sub.id)}</p>
-                        <h3 class="text-lg font-bold text-[#EFECE6] truncate">${escapeHtml(sub.respondent_name || 'Guest Respondent')}</h3>
-                        <p class="text-xs text-[#8E8E8E]">${escapeHtml(sub.respondent_email || 'No email')} · ${escapeHtml(sub.respondent_role || 'guest')} · ${new Date(sub.submitted_at).toLocaleString('en-GB')}</p>
+                        <h3 class="text-lg font-bold text-[#EFECE6] truncate">${escapeHtml(contact.name || 'Guest Respondent')}</h3>
+                        <p class="text-xs text-[#8E8E8E]">${escapeHtml(contact.email || 'No email')} · ${escapeHtml(sub.respondent_role || 'guest')} · ${new Date(sub.submitted_at).toLocaleString('en-GB')}</p>
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" id="btn-inspector-email-sub" class="px-3 py-1.5 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-xs font-extrabold hover:bg-white">
+                            <i class="fas fa-paper-plane mr-1"></i>Send Email
+                        </button>
                         <button type="button" id="btn-print-single-sub" class="px-3 py-1.5 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40">
                             <i class="fas fa-print mr-1"></i>Print / PDF
                         </button>
@@ -2610,6 +2644,1012 @@ function renderSubmissionInspectorModal(form, fields, sub) {
             </div>
         </div>
     `;
+}
+
+// ============================================================================
+// CUSTOMIZABLE EXCEL & CSV COLUMN EXPORT MODAL
+// ============================================================================
+
+function openExportConfigModal(form, format = 'xlsx') {
+    const allColumns = getAvailableExportColumns(form);
+    const allKeySet = new Set(allColumns.map((c) => c.key));
+    const storageKey = `zdc_export_cols_${form.id || 'default'}`;
+
+    let orderedKeys = allColumns.map((c) => c.key);
+    let selectedKeys = new Set(allColumns.map((c) => c.key));
+
+    try {
+        const rawSaved = localStorage.getItem(storageKey);
+        if (rawSaved) {
+            const parsed = JSON.parse(rawSaved);
+            if (Array.isArray(parsed.orderedKeys) && Array.isArray(parsed.selectedKeys)) {
+                const validOrdered = parsed.orderedKeys.filter((k) => allKeySet.has(k));
+                const missingKeys = allColumns.map((c) => c.key).filter((k) => !validOrdered.includes(k));
+                orderedKeys = [...validOrdered, ...missingKeys];
+                const validSelected = parsed.selectedKeys.filter((k) => allKeySet.has(k));
+                if (validSelected.length > 0) {
+                    selectedKeys = new Set(validSelected);
+                }
+            }
+        }
+    } catch {
+        // Ignore storage parse error
+    }
+
+    state.exportModal = {
+        open: true,
+        format: format === 'csv' ? 'csv' : 'xlsx',
+        scope: state.selectedSubmissionIds.size > 0 ? 'selected' : 'filtered',
+        orderedKeys,
+        selectedKeys
+    };
+    render();
+}
+
+function saveExportColumnPrefs(form) {
+    if (!state.exportModal || !form?.id) return;
+    try {
+        localStorage.setItem(
+            `zdc_export_cols_${form.id}`,
+            JSON.stringify({
+                orderedKeys: state.exportModal.orderedKeys,
+                selectedKeys: Array.from(state.exportModal.selectedKeys)
+            })
+        );
+    } catch {
+        // Ignore storage write error
+    }
+}
+
+function renderExportConfigModal(form, filtered) {
+    const ex = state.exportModal;
+    if (!ex?.open) return '';
+
+    const allColumns = getAvailableExportColumns(form);
+    const colMap = new Map(allColumns.map((c) => [c.key, c]));
+    const orderedCols = ex.orderedKeys.map((k) => colMap.get(k)).filter(Boolean);
+
+    const selectedRowsCount = filtered.filter((s) => state.selectedSubmissionIds.has(s.id)).length;
+    const targetRowsCount = ex.scope === 'selected' ? selectedRowsCount : filtered.length;
+    const activeOrderedSelected = orderedCols.filter((c) => ex.selectedKeys.has(c.key));
+    const indexByKey = new Map(activeOrderedSelected.map((c, idx) => [c.key, idx + 1]));
+
+    const questionColsCount = allColumns.filter((c) => c.category === 'question').length;
+
+    return `
+        <div id="export-config-overlay" class="fixed inset-0 z-[850] bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+                <!-- Header -->
+                <div class="p-4 sm:p-5 border-b border-[#2E2E2E] flex items-center justify-between gap-3 bg-[#121212]">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded-md bg-[#222222] border border-[#2E2E2E] text-[10px] font-mono font-bold uppercase tracking-wider text-[#EFECE6]">
+                                Export Studio
+                            </span>
+                            <span class="text-xs text-[#8E8E8E] font-mono">${activeOrderedSelected.length} of ${allColumns.length} columns selected</span>
+                        </div>
+                        <h3 class="text-base sm:text-lg font-extrabold text-[#EFECE6] mt-1">Customize Export Columns &amp; Format</h3>
+                    </div>
+                    <button type="button" id="btn-close-export-modal" class="w-8 h-8 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[#8E8E8E] hover:text-[#EFECE6] flex items-center justify-center" aria-label="Close export configuration">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+
+                <!-- Body -->
+                <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 custom-scroll">
+                    <!-- Format & Row Scope -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="p-3 rounded-xl bg-[#0D0D0D] border border-[#2E2E2E] space-y-2">
+                            <label class="block text-[11px] font-bold text-[#8E8E8E] uppercase tracking-wider">File Format</label>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <button type="button" data-export-format="xlsx" class="px-3 py-2 rounded-lg text-xs font-bold border transition-colors flex items-center justify-center gap-1.5 ${ex.format === 'xlsx' ? 'bg-[#EFECE6] text-[#0D0D0D] border-[#EFECE6]' : 'bg-[#161616] text-[#EFECE6] border-[#2E2E2E] hover:border-[#EFECE6]/40'}">
+                                    <i class="fas fa-file-excel ${ex.format === 'xlsx' ? 'text-[#15803D]' : 'text-[#16A34A]'}"></i>Excel (.xlsx)
+                                </button>
+                                <button type="button" data-export-format="csv" class="px-3 py-2 rounded-lg text-xs font-bold border transition-colors flex items-center justify-center gap-1.5 ${ex.format === 'csv' ? 'bg-[#EFECE6] text-[#0D0D0D] border-[#EFECE6]' : 'bg-[#161616] text-[#EFECE6] border-[#2E2E2E] hover:border-[#EFECE6]/40'}">
+                                    <i class="fas fa-file-csv"></i>CSV (.csv)
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="p-3 rounded-xl bg-[#0D0D0D] border border-[#2E2E2E] space-y-2">
+                            <label class="block text-[11px] font-bold text-[#8E8E8E] uppercase tracking-wider">Responses Scope</label>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <button type="button" data-export-scope="filtered" class="px-3 py-2 rounded-lg text-xs font-bold border transition-colors ${ex.scope === 'filtered' ? 'bg-[#EFECE6] text-[#0D0D0D] border-[#EFECE6]' : 'bg-[#161616] text-[#EFECE6] border-[#2E2E2E] hover:border-[#EFECE6]/40'}">
+                                    All Filtered (${filtered.length})
+                                </button>
+                                <button type="button" data-export-scope="selected" ${selectedRowsCount === 0 ? 'disabled' : ''} class="px-3 py-2 rounded-lg text-xs font-bold border transition-colors disabled:opacity-40 ${ex.scope === 'selected' ? 'bg-[#EFECE6] text-[#0D0D0D] border-[#EFECE6]' : 'bg-[#161616] text-[#EFECE6] border-[#2E2E2E] hover:border-[#EFECE6]/40'}">
+                                    Selected Only (${selectedRowsCount})
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Column Presets -->
+                    <div class="space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="text-xs font-bold text-[#EFECE6]">Select &amp; Reorder Columns to Export</label>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" data-export-preset="all" class="px-2.5 py-1 rounded-lg bg-[#222222] border border-[#2E2E2E] text-[11px] font-bold text-[#EFECE6] hover:border-[#EFECE6]/40">
+                                    Select All (${allColumns.length})
+                                </button>
+                                <button type="button" data-export-preset="questions_only" class="px-2.5 py-1 rounded-lg bg-[#222222] border border-[#2E2E2E] text-[11px] font-bold text-[#EFECE6] hover:border-[#EFECE6]/40">
+                                    Form Questions Only (${questionColsCount})
+                                </button>
+                                <button type="button" data-export-preset="contact_only" class="px-2.5 py-1 rounded-lg bg-[#222222] border border-[#2E2E2E] text-[11px] font-bold text-[#EFECE6] hover:border-[#EFECE6]/40">
+                                    Contact &amp; Status
+                                </button>
+                                <button type="button" data-export-preset="none" class="px-2.5 py-1 rounded-lg bg-[#222222] border border-[#2E2E2E] text-[11px] font-bold text-[#8E8E8E] hover:text-[#EFECE6]">
+                                    Clear All
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Column Checklist -->
+                        <div class="bg-[#0D0D0D] border border-[#2E2E2E] rounded-xl divide-y divide-[#222222] max-h-80 overflow-y-auto custom-scroll">
+                            ${orderedCols.map((col, idx) => {
+                                const isChecked = ex.selectedKeys.has(col.key);
+                                const exportOrderNum = indexByKey.get(col.key);
+                                const isQuestion = col.category === 'question';
+                                return `
+                                    <div class="flex items-center justify-between gap-2 px-3 py-2.5 hover:bg-[#161616] transition-colors ${isChecked ? '' : 'opacity-55'}">
+                                        <label class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                                            <input type="checkbox" data-export-col-toggle="${escapeHtml(col.key)}" ${isChecked ? 'checked' : ''} class="w-4 h-4 accent-[#EFECE6] shrink-0">
+                                            <span class="w-6 h-5 rounded bg-[#222222] border border-[#2E2E2E] text-[10px] font-mono font-bold flex items-center justify-center shrink-0 ${isChecked ? 'text-[#EFECE6]' : 'text-[#5A5A5A]'}">
+                                                ${isChecked ? `#${exportOrderNum}` : '—'}
+                                            </span>
+                                            <span class="text-xs font-bold text-[#EFECE6] truncate">${escapeHtml(col.label)}</span>
+                                            <span class="px-1.5 py-0.5 rounded text-[10px] font-mono shrink-0 ${isQuestion ? 'bg-[#EFECE6]/10 text-[#EFECE6]' : 'bg-[#222222] text-[#8E8E8E]'}">
+                                                ${isQuestion ? 'Question' : 'System'}
+                                            </span>
+                                        </label>
+                                        <div class="flex items-center gap-1 shrink-0">
+                                            <button type="button" data-export-col-move="${escapeHtml(col.key)}" data-dir="up" ${idx === 0 ? 'disabled' : ''} class="w-6 h-6 rounded-lg bg-[#222222] border border-[#2E2E2E] text-[10px] text-[#8E8E8E] hover:text-[#EFECE6] disabled:opacity-30 flex items-center justify-center" title="Move column earlier">
+                                                <i class="fas fa-chevron-up"></i>
+                                            </button>
+                                            <button type="button" data-export-col-move="${escapeHtml(col.key)}" data-dir="down" ${idx === orderedCols.length - 1 ? 'disabled' : ''} class="w-6 h-6 rounded-lg bg-[#222222] border border-[#2E2E2E] text-[10px] text-[#8E8E8E] hover:text-[#EFECE6] disabled:opacity-30 flex items-center justify-center" title="Move column later">
+                                                <i class="fas fa-chevron-down"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+
+                    <!-- Preview of Exported Header Order -->
+                    <div class="p-3 rounded-xl bg-[#0D0D0D] border border-[#2E2E2E] space-y-1.5">
+                        <p class="text-[11px] font-bold text-[#8E8E8E]">Exported Column Sequence Preview (${activeOrderedSelected.length} columns):</p>
+                        ${activeOrderedSelected.length > 0 ? `
+                            <div class="flex flex-wrap gap-1.5">
+                                ${activeOrderedSelected.map((col, i) => `
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#161616] border border-[#2E2E2E] text-[11px] text-[#EFECE6]">
+                                        <span class="text-[#8E8E8E] font-mono text-[10px]">${i + 1}.</span>${escapeHtml(col.label)}
+                                    </span>
+                                `).join('')}
+                            </div>
+                        ` : `<p class="text-xs text-[#DC2626]">Please select at least 1 column to export.</p>`}
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <div class="p-4 border-t border-[#2E2E2E] bg-[#121212] flex flex-wrap items-center justify-between gap-3">
+                    <p class="text-xs text-[#8E8E8E] font-mono">
+                        Ready to export <strong class="text-[#EFECE6]">${targetRowsCount}</strong> row(s) &times; <strong class="text-[#EFECE6]">${activeOrderedSelected.length}</strong> column(s)
+                    </p>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btn-cancel-export-modal" class="px-4 py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6]">
+                            Cancel
+                        </button>
+                        <button type="button" id="btn-confirm-custom-export" ${activeOrderedSelected.length === 0 || targetRowsCount === 0 ? 'disabled' : ''} class="px-5 py-2 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-xs font-extrabold hover:bg-white disabled:opacity-40 flex items-center gap-1.5">
+                            <i class="fas ${ex.format === 'xlsx' ? 'fa-file-excel text-[#15803D]' : 'fa-file-csv'}"></i>
+                            Download ${ex.format === 'xlsx' ? 'Excel (.xlsx)' : 'CSV (.csv)'}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function executeCustomExport(form, filtered) {
+    const ex = state.exportModal;
+    if (!ex) return;
+
+    const targetSubmissions =
+        ex.scope === 'selected'
+            ? filtered.filter((s) => state.selectedSubmissionIds.has(s.id))
+            : filtered;
+
+    const selectedColumnKeys = ex.orderedKeys.filter((k) => ex.selectedKeys.has(k));
+    if (selectedColumnKeys.length === 0) {
+        notify('Please select at least one column to export.', 'error');
+        return;
+    }
+
+    saveExportColumnPrefs(form);
+    const { headers, rows, csvWithBom } = buildExportDataset(form, targetSubmissions, { selectedColumnKeys });
+    const filenameBase = `${sanitizeSlug(form.slug || form.title || 'zdc-form')}-responses`;
+
+    if (ex.format === 'xlsx' && typeof window.XLSX !== 'undefined') {
+        const ws = window.XLSX.utils.aoa_to_sheet([headers, ...rows]);
+        ws['!cols'] = headers.map((h, colIdx) => {
+            let maxLen = String(h || '').length;
+            rows.slice(0, 100).forEach((r) => {
+                const cellLen = String(r[colIdx] ?? '').length;
+                if (cellLen > maxLen) maxLen = cellLen;
+            });
+            return { wch: Math.min(Math.max(maxLen + 3, 12), 48) };
+        });
+        const wb = window.XLSX.utils.book_new();
+        window.XLSX.utils.book_append_sheet(wb, ws, 'Responses');
+        window.XLSX.writeFile(wb, `${filenameBase}.xlsx`);
+        notify(`Exported ${targetSubmissions.length} row(s) and ${headers.length} column(s) to Excel (.xlsx)`, 'success');
+    } else {
+        const blob = new Blob([csvWithBom], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${filenameBase}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        notify(`Exported ${targetSubmissions.length} row(s) and ${headers.length} column(s) to CSV`, 'success');
+    }
+
+    state.exportModal = null;
+    render();
+}
+
+// ============================================================================
+// PERSONALIZED BULK & INDIVIDUAL EMAIL RESPONSE STUDIO
+// ============================================================================
+
+
+function getEmailPresetsForForm(form) {
+    const title = form?.title || 'ZDC Form';
+    return {
+        confirmation: {
+            label: 'Event / Registration Confirmation',
+            subject: `Registration Confirmed: ${title}`,
+            badgeText: 'Registration Confirmed',
+            heading: 'Hello {{name}},',
+            bodyText: `Thank you for registering for {{form_title}}.\n\nYour response has been officially recorded by the Zagazig Digital Community (ZDC) team. Below is a summary of your submitted details for your records.\n\nWe look forward to seeing you soon!`,
+            ctaLabel: 'Visit ZDC Portal',
+            ctaUrl: window.location.origin
+        },
+        accepted: {
+            label: 'Application Accepted',
+            subject: `Congratulations {{name}} — Accepted in ${title}`,
+            badgeText: 'Application Accepted',
+            heading: 'Welcome aboard, {{name}}!',
+            bodyText: `Congratulations! Your submission for {{form_title}} has been reviewed and ACCEPTED.\n\nPlease verify your registered details below and use the button below to join our official communication channel and view your next steps.`,
+            ctaLabel: 'Join Official Channel',
+            ctaUrl: 'https://zdc-org.github.io'
+        },
+        reminder: {
+            label: 'Important Reminder / Announcement',
+            subject: `Reminder: ${title}`,
+            badgeText: 'Official Announcement',
+            heading: 'Hi {{name}},',
+            bodyText: `This is an important update for all participants registered in {{form_title}}.\n\nPlease review the details below and make sure you are ready for the upcoming session.`,
+            ctaLabel: '',
+            ctaUrl: ''
+        },
+        status_update: {
+            label: 'Review Status Update',
+            subject: `Status Update regarding ${title}`,
+            badgeText: 'Status: {{status}}',
+            heading: 'Hello {{name}},',
+            bodyText: `We are writing to inform you about the current status of your submission for {{form_title}}.\n\nCurrent Review Status: {{status}}\n\nThank you for your interest and engagement with Zagazig Digital Community.`,
+            ctaLabel: '',
+            ctaUrl: ''
+        }
+    };
+}
+
+function openEmailCampaignModal(form, options = {}) {
+    const fields = getAllFieldsFromSchema(form?.schema_json);
+    const presets = getEmailPresetsForForm(form);
+    const defaultPreset = presets.confirmation;
+
+    let savedBrevoKey = '';
+    let savedBrevoSenderEmail = 'digital.ic.d3sign@gmail.com';
+    let savedBrevoSenderName = 'ZDC — Zagazig Digital Community';
+    try {
+        savedBrevoKey = localStorage.getItem('zdc_brevo_api_key') || '';
+        savedBrevoSenderEmail = localStorage.getItem('zdc_brevo_sender_email') || 'digital.ic.d3sign@gmail.com';
+        savedBrevoSenderName = localStorage.getItem('zdc_brevo_sender_name') || 'ZDC — Zagazig Digital Community';
+    } catch {
+        // Ignore storage read errors
+    }
+
+    const targetMode = options.singleSubId
+        ? 'single'
+        : options.targetMode || (state.selectedSubmissionIds.size > 0 ? 'selected' : 'filtered');
+
+    state.emailModal = {
+        open: true,
+        targetMode,
+        singleSubId: options.singleSubId || null,
+        excludedSubIds: new Set(),
+        activeInputId: 'email-studio-body',
+        presetKey: 'confirmation',
+        subject: defaultPreset.subject,
+        badgeText: defaultPreset.badgeText,
+        heading: defaultPreset.heading,
+        bodyText: defaultPreset.bodyText,
+        ctaLabel: defaultPreset.ctaLabel,
+        ctaUrl: defaultPreset.ctaUrl,
+        includeSummaryBox: true,
+        summaryFieldIds: fields.slice(0, 6).map((f) => f.id),
+        footerNote: 'You are receiving this email because you submitted a form on the ZDC platform.',
+        previewSubId: options.singleSubId || null,
+        brevoApiKey: savedBrevoKey,
+        brevoSenderEmail: savedBrevoSenderEmail,
+        brevoSenderName: savedBrevoSenderName,
+        hasServerBrevoKey: false,
+        showBrevoConfig: !savedBrevoKey,
+        alsoSendInAppNotification: true,
+        sending: false,
+        progressDone: 0,
+        progressTotal: 0,
+        sentCount: 0,
+        failedCount: 0,
+        lastError: ''
+    };
+    render();
+
+    // Check if backend server already has BREVO_API_KEY configured in environment
+    fetch('/api/email/status')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((status) => {
+            if (status && state.emailModal?.open) {
+                state.emailModal.hasServerBrevoKey = Boolean(status.hasServerBrevoKey);
+                if (status.hasServerBrevoKey && !state.emailModal.brevoApiKey) {
+                    state.emailModal.showBrevoConfig = false;
+                }
+                render();
+            }
+        })
+        .catch(() => {
+            // Ignore offline/static fallback
+        });
+}
+
+function getEmailCampaignTargetSubmissions(form, filtered) {
+    const em = state.emailModal;
+    if (!em) return [];
+    let baseList = filtered;
+    if (em.targetMode === 'single' && em.singleSubId) {
+        baseList = state.submissions.filter((s) => s.id === em.singleSubId);
+    } else if (em.targetMode === 'selected') {
+        baseList = filtered.filter((s) => state.selectedSubmissionIds.has(s.id));
+    } else if (em.targetMode === 'pending' || em.targetMode === 'accepted' || em.targetMode === 'rejected') {
+        baseList = state.submissions.filter((s) => (s.review_status || 'pending') === em.targetMode);
+    }
+
+    return baseList.map((sub) => {
+        const contact = resolveSubmissionContact(form, sub);
+        const hasValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email || '');
+        const isIncluded = hasValidEmail && !em.excludedSubIds.has(sub.id);
+        return {
+            sub,
+            contact,
+            hasValidEmail,
+            isIncluded
+        };
+    });
+}
+
+function renderEmailCampaignModal(form, filtered) {
+    const em = state.emailModal;
+    if (!em?.open) return '';
+
+    const fields = getAllFieldsFromSchema(form?.schema_json);
+    const mergeTags = getEmailMergeTags(form);
+    const targetEntries = getEmailCampaignTargetSubmissions(form, filtered);
+    const activeRecipients = targetEntries.filter((e) => e.isIncluded);
+
+    let previewEntry =
+        targetEntries.find((e) => e.sub.id === em.previewSubId) ||
+        activeRecipients[0] ||
+        targetEntries[0] ||
+        null;
+
+    if (previewEntry && em.previewSubId !== previewEntry.sub.id) {
+        em.previewSubId = previewEntry.sub.id;
+    }
+
+    const previewSubmission = previewEntry?.sub || {
+        id: 'sample_preview',
+        submitted_at: new Date().toISOString(),
+        respondent_name: 'Belal Hatem Arafat',
+        respondent_email: 'belal.hatem14@gmail.com',
+        review_status: 'accepted',
+        answers_json: Object.fromEntries(fields.map((f) => [f.id, f.label]))
+    };
+
+    const previewRendered = buildZdcBrandedEmailHtml({
+        form,
+        submission: previewSubmission,
+        subject: em.subject,
+        badgeText: em.badgeText,
+        heading: em.heading,
+        bodyText: em.bodyText,
+        ctaLabel: em.ctaLabel,
+        ctaUrl: em.ctaUrl,
+        includeSummaryBox: em.includeSummaryBox,
+        summaryFieldIds: em.summaryFieldIds,
+        footerNote: em.footerNote,
+        siteOrigin: window.location.origin
+    });
+
+    const selectedCount = filtered.filter((s) => state.selectedSubmissionIds.has(s.id)).length;
+    const pendingCount = state.submissions.filter((s) => (s.review_status || 'pending') === 'pending').length;
+    const acceptedCount = state.submissions.filter((s) => s.review_status === 'accepted').length;
+    const rejectedCount = state.submissions.filter((s) => s.review_status === 'rejected').length;
+
+    return `
+        <div id="email-studio-overlay" class="fixed inset-0 z-[860] bg-black/88 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl w-full max-w-6xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+                <!-- Header -->
+                <div class="p-3.5 sm:p-5 border-b border-[#2E2E2E] bg-[#121212] flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2 py-0.5 rounded-md bg-[#222222] border border-[#2E2E2E] text-[10px] font-mono font-bold uppercase tracking-wider text-[#EFECE6]">
+                                ZDC Email Response Studio
+                            </span>
+                            <span class="text-xs font-mono text-[#16A34A] font-bold">
+                                <i class="fas fa-users mr-1"></i>${activeRecipients.length} recipient(s) ready
+                            </span>
+                            <button type="button" id="btn-toggle-brevo-config" class="px-2 py-0.5 rounded-md border text-[10px] font-mono font-bold transition-colors ${(em.brevoApiKey || em.hasServerBrevoKey) ? 'bg-[#16A34A]/15 border-[#16A34A]/40 text-[#16A34A]' : 'bg-[#D97706]/15 border-[#D97706]/40 text-[#D97706]'}" title="Configure Brevo API Key">
+                                <i class="fas fa-key mr-1"></i>${(em.brevoApiKey || em.hasServerBrevoKey) ? 'Brevo Connected (digital.ic.d3sign)' : 'Connect Brevo API Key'}
+                            </button>
+                        </div>
+                        <h3 class="text-sm sm:text-lg font-extrabold text-[#EFECE6] truncate mt-1">
+                            Send Personalized Email — ${escapeHtml(form.title)}
+                        </h3>
+                    </div>
+                    <button type="button" id="btn-close-email-studio" ${em.sending ? 'disabled' : ''} class="w-8 h-8 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[#8E8E8E] hover:text-[#EFECE6] flex items-center justify-center shrink-0" aria-label="Close email studio">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+
+                ${em.showBrevoConfig ? `
+                    <div class="px-4 py-3 bg-[#121212] border-b border-[#2E2E2E] space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="text-xs font-bold text-[#EFECE6]">
+                                <i class="fas fa-bolt text-[#16A34A] mr-1.5"></i>Brevo SMTP / API Connection (Pre-filled with your Supabase Custom SMTP settings)
+                            </div>
+                            <span class="text-[11px] font-mono text-[#8E8E8E]">
+                                Host: <strong class="text-[#EFECE6]">smtp-relay.brevo.com:587</strong> &middot; User: <strong class="text-[#EFECE6]">a53dd2001@smtp-brevo.com</strong>
+                            </span>
+                        </div>
+                        <p class="text-[11px] text-[#8E8E8E]">
+                            Supabase encrypts and hides your stored SMTP Password (<code class="text-[#EFECE6]">••••••••</code>) inside its own auth server, so the website cannot read it automatically. Paste the same Brevo SMTP Password (<code class="text-[#EFECE6]">xsmtpsib-...</code>) or API Key (<code class="text-[#EFECE6]">xkeysib-...</code>) once below—it saves permanently so you never have to enter it again.
+                        </p>
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                            <div class="sm:col-span-7">
+                                <input id="email-brevo-api-key" type="password" value="${escapeHtml(em.brevoApiKey)}" placeholder="Paste Brevo SMTP Password (xsmtpsib-...) or API Key (xkeysib-...)" class="w-full bg-[#161616] border border-[#2E2E2E] rounded-xl px-3 py-2 text-xs font-mono text-[#EFECE6] outline-none focus:border-[#EFECE6]">
+                            </div>
+                            <div class="sm:col-span-3">
+                                <input id="email-brevo-sender-email" type="email" value="${escapeHtml(em.brevoSenderEmail)}" placeholder="digital.ic.d3sign@gmail.com" class="w-full bg-[#161616] border border-[#2E2E2E] rounded-xl px-3 py-2 text-xs font-mono text-[#EFECE6] outline-none focus:border-[#EFECE6]" title="Verified Brevo Sender Email">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <button type="button" id="btn-save-brevo-key" class="w-full h-full px-3 py-2 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-xs font-extrabold hover:bg-white">
+                                    Save Password
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                ` : ''}
+
+                <!-- Main Two-Column Split (Composer Left + Live Per-Respondent Preview Right) -->
+                <div class="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#2E2E2E] custom-scroll">
+                    <!-- Left Column: Recipients, Merge Tags, Composer & Delivery -->
+                    <div class="lg:col-span-7 p-4 sm:p-5 space-y-4 overflow-y-auto custom-scroll">
+                        <!-- 1. Target Audience & Recipient Checklist -->
+                        <div class="p-3.5 rounded-xl bg-[#0D0D0D] border border-[#2E2E2E] space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <label class="text-xs font-bold text-[#EFECE6]">1. Target Recipients</label>
+                                <span class="text-[11px] font-mono text-[#8E8E8E]">${activeRecipients.length} of ${targetEntries.length} with valid email selected</span>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button type="button" data-email-target="filtered" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors ${em.targetMode === 'filtered' ? 'bg-[#EFECE6] text-[#0D0D0D] border-[#EFECE6]' : 'bg-[#161616] text-[#EFECE6] border-[#2E2E2E] hover:border-[#EFECE6]/40'}">
+                                    All Filtered (${filtered.length})
+                                </button>
+                                <button type="button" data-email-target="selected" ${selectedCount === 0 ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors disabled:opacity-40 ${em.targetMode === 'selected' ? 'bg-[#EFECE6] text-[#0D0D0D] border-[#EFECE6]' : 'bg-[#161616] text-[#EFECE6] border-[#2E2E2E] hover:border-[#EFECE6]/40'}">
+                                    Selected (${selectedCount})
+                                </button>
+                                <button type="button" data-email-target="pending" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors ${em.targetMode === 'pending' ? 'bg-[#EFECE6] text-[#0D0D0D] border-[#EFECE6]' : 'bg-[#161616] text-[#D97706] border-[#2E2E2E] hover:border-[#D97706]/40'}">
+                                    Pending (${pendingCount})
+                                </button>
+                                <button type="button" data-email-target="accepted" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors ${em.targetMode === 'accepted' ? 'bg-[#EFECE6] text-[#0D0D0D] border-[#EFECE6]' : 'bg-[#161616] text-[#16A34A] border-[#2E2E2E] hover:border-[#16A34A]/40'}">
+                                    Accepted (${acceptedCount})
+                                </button>
+                                <button type="button" data-email-target="rejected" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors ${em.targetMode === 'rejected' ? 'bg-[#EFECE6] text-[#0D0D0D] border-[#EFECE6]' : 'bg-[#161616] text-[#DC2626] border-[#2E2E2E] hover:border-[#DC2626]/40'}">
+                                    Rejected (${rejectedCount})
+                                </button>
+                                ${em.singleSubId ? `
+                                    <button type="button" data-email-target="single" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors ${em.targetMode === 'single' ? 'bg-[#EFECE6] text-[#0D0D0D] border-[#EFECE6]' : 'bg-[#161616] text-[#EFECE6] border-[#2E2E2E]'}">
+                                        Single Respondent (1)
+                                    </button>
+                                ` : ''}
+                            </div>
+
+                            <!-- Compact Scrollable Recipient Checklist -->
+                            <div class="max-h-32 overflow-y-auto bg-[#161616] border border-[#2E2E2E] rounded-xl divide-y divide-[#222222] custom-scroll">
+                                ${targetEntries.length === 0 ? `
+                                    <p class="p-3 text-xs text-[#8E8E8E] text-center">No respondents match this filter.</p>
+                                ` : targetEntries.map((entry) => `
+                                    <div class="flex items-center justify-between gap-2 px-3 py-1.5 text-xs hover:bg-[#222222]/60">
+                                        <label class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
+                                            <input type="checkbox" data-email-recip-toggle="${escapeHtml(entry.sub.id)}" ${entry.isIncluded ? 'checked' : ''} ${entry.hasValidEmail ? '' : 'disabled'} class="w-3.5 h-3.5 accent-[#EFECE6] shrink-0">
+                                            <span class="font-bold text-[#EFECE6] truncate">${escapeHtml(entry.contact.name)}</span>
+                                            <span class="font-mono text-[11px] ${entry.hasValidEmail ? 'text-[#8E8E8E]' : 'text-[#DC2626]'} truncate">
+                                                &lt;${escapeHtml(entry.contact.email || 'No valid email')}&gt;
+                                            </span>
+                                        </label>
+                                        <button type="button" data-email-preview-pick="${escapeHtml(entry.sub.id)}" class="px-2 py-0.5 rounded text-[10px] font-bold ${em.previewSubId === entry.sub.id ? 'bg-[#EFECE6] text-[#0D0D0D]' : 'bg-[#222222] text-[#8E8E8E] hover:text-[#EFECE6]'}">
+                                            Preview
+                                        </button>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        <!-- 2. Quick Message Presets & Clickable Merge Tags -->
+                        <div class="p-3.5 rounded-xl bg-[#0D0D0D] border border-[#2E2E2E] space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <label class="text-xs font-bold text-[#EFECE6]">2. Message Template &amp; Dynamic Respondent Data Tags</label>
+                                <div class="flex flex-wrap gap-1">
+                                    <button type="button" data-email-preset="confirmation" class="px-2 py-1 rounded-lg bg-[#222222] border border-[#2E2E2E] text-[11px] font-bold text-[#EFECE6] hover:border-[#EFECE6]/40">Confirmation</button>
+                                    <button type="button" data-email-preset="accepted" class="px-2 py-1 rounded-lg bg-[#222222] border border-[#2E2E2E] text-[11px] font-bold text-[#16A34A] hover:border-[#16A34A]/40">Accepted</button>
+                                    <button type="button" data-email-preset="reminder" class="px-2 py-1 rounded-lg bg-[#222222] border border-[#2E2E2E] text-[11px] font-bold text-[#EFECE6] hover:border-[#EFECE6]/40">Reminder</button>
+                                    <button type="button" data-email-preset="status_update" class="px-2 py-1 rounded-lg bg-[#222222] border border-[#2E2E2E] text-[11px] font-bold text-[#D97706] hover:border-[#D97706]/40">Status Update</button>
+                                </div>
+                            </div>
+
+                            <div class="space-y-1.5">
+                                <p class="text-[11px] text-[#8E8E8E]">
+                                    Click any tag below to insert that respondent's personal value into the active field (automatically personalized for each person):
+                                </p>
+                                <div class="flex flex-wrap gap-1.5">
+                                    ${mergeTags.map((t) => `
+                                        <button type="button" data-insert-merge-tag="${escapeHtml(t.tag)}" class="px-2 py-1 rounded-lg text-[11px] font-mono font-bold border transition-colors ${t.category === 'question' ? 'bg-[#161616] border-[#2E2E2E] text-[#EFECE6] hover:border-[#EFECE6]' : 'bg-[#222222] border-[#2E2E2E] text-[#D4CFC6] hover:border-[#EFECE6]'}" title="Insert ${escapeHtml(t.label)} (${escapeHtml(t.tag)})">
+                                            <i class="fas ${t.category === 'question' ? 'fa-tag text-[9px] text-[#8E8E8E]' : 'fa-bolt text-[9px] text-[#D97706]'} mr-1"></i>${escapeHtml(t.tag)}
+                                        </button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 3. Email Content Fields -->
+                        <div class="p-3.5 rounded-xl bg-[#0D0D0D] border border-[#2E2E2E] space-y-3">
+                            <label class="block text-xs font-bold text-[#EFECE6]">3. Compose Email Content</label>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                <div class="sm:col-span-2">
+                                    <label for="email-studio-subject" class="block text-[11px] font-bold text-[#8E8E8E] mb-1">Email Subject Line</label>
+                                    <input id="email-studio-subject" data-merge-target="true" type="text" value="${escapeHtml(em.subject)}" placeholder="e.g. Registration Confirmed: {{form_title}}" class="w-full bg-[#161616] border border-[#2E2E2E] rounded-xl px-3 py-2 text-xs text-[#EFECE6] outline-none focus:border-[#EFECE6]">
+                                </div>
+                                <div>
+                                    <label for="email-studio-badge" class="block text-[11px] font-bold text-[#8E8E8E] mb-1">Top Badge Pill</label>
+                                    <input id="email-studio-badge" data-merge-target="true" type="text" value="${escapeHtml(em.badgeText)}" placeholder="e.g. Event Confirmation" class="w-full bg-[#161616] border border-[#2E2E2E] rounded-xl px-3 py-2 text-xs text-[#EFECE6] outline-none focus:border-[#EFECE6]">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="email-studio-heading" class="block text-[11px] font-bold text-[#8E8E8E] mb-1">Greeting / Headline</label>
+                                <input id="email-studio-heading" data-merge-target="true" type="text" value="${escapeHtml(em.heading)}" placeholder="e.g. Hello {{name}}," class="w-full bg-[#161616] border border-[#2E2E2E] rounded-xl px-3 py-2 text-xs font-bold text-[#EFECE6] outline-none focus:border-[#EFECE6]">
+                            </div>
+
+                            <div>
+                                <label for="email-studio-body" class="block text-[11px] font-bold text-[#8E8E8E] mb-1">Message Body (supports {{name}}, {{email}}, and any question tag)</label>
+                                <textarea id="email-studio-body" data-merge-target="true" rows="5" placeholder="Write your message here..." class="w-full bg-[#161616] border border-[#2E2E2E] rounded-xl px-3 py-2.5 text-xs text-[#EFECE6] leading-relaxed outline-none focus:border-[#EFECE6] resize-y">${escapeHtml(em.bodyText)}</textarea>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <div>
+                                    <label for="email-studio-cta-label" class="block text-[11px] font-bold text-[#8E8E8E] mb-1">Action Button Label (Optional)</label>
+                                    <input id="email-studio-cta-label" data-merge-target="true" type="text" value="${escapeHtml(em.ctaLabel)}" placeholder="e.g. Join WhatsApp Group" class="w-full bg-[#161616] border border-[#2E2E2E] rounded-xl px-3 py-2 text-xs text-[#EFECE6] outline-none focus:border-[#EFECE6]">
+                                </div>
+                                <div>
+                                    <label for="email-studio-cta-url" class="block text-[11px] font-bold text-[#8E8E8E] mb-1">Action Button Link URL (Optional)</label>
+                                    <input id="email-studio-cta-url" data-merge-target="true" type="text" value="${escapeHtml(em.ctaUrl)}" placeholder="https://..." class="w-full bg-[#161616] border border-[#2E2E2E] rounded-xl px-3 py-2 text-xs font-mono text-[#EFECE6] outline-none focus:border-[#EFECE6]">
+                                </div>
+                            </div>
+
+                            <!-- Personal Data Summary Card Selector -->
+                            <div class="pt-2 border-t border-[#222222] space-y-2">
+                                <label class="flex items-center gap-2 text-xs font-bold text-[#EFECE6] cursor-pointer">
+                                    <input id="email-studio-include-summary" type="checkbox" ${em.includeSummaryBox ? 'checked' : ''} class="w-4 h-4 accent-[#EFECE6]">
+                                    Include Personalized "Recorded Submission Details" Table in Email
+                                </label>
+                                ${em.includeSummaryBox ? `
+                                    <div class="pl-6 space-y-1.5">
+                                        <p class="text-[11px] text-[#8E8E8E]">Choose which fields from each respondent's submission appear inside their email summary card:</p>
+                                        <div class="flex flex-wrap gap-1.5">
+                                            ${fields.map((f) => {
+                                                const checked = em.summaryFieldIds.includes(f.id);
+                                                return `
+                                                    <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] cursor-pointer transition-colors ${checked ? 'bg-[#222222] border-[#EFECE6]/50 text-[#EFECE6] font-bold' : 'bg-[#161616] border-[#2E2E2E] text-[#8E8E8E]'}">
+                                                        <input type="checkbox" data-summary-field-toggle="${escapeHtml(f.id)}" ${checked ? 'checked' : ''} class="w-3.5 h-3.5 accent-[#EFECE6]">
+                                                        ${escapeHtml(f.label)}
+                                                    </label>
+                                                `;
+                                            }).join('')}
+                                        </div>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Live Per-Recipient Branded Email Preview -->
+                    <div class="lg:col-span-5 p-4 sm:p-5 bg-[#111111] flex flex-col space-y-3 overflow-y-auto custom-scroll">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-[#EFECE6]">
+                                <i class="fas fa-eye mr-1.5 text-[#8E8E8E]"></i>Live Personalized Email Preview
+                            </span>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" id="btn-copy-preview-html" class="px-2.5 py-1 rounded-lg bg-[#222222] border border-[#2E2E2E] text-[11px] font-bold text-[#EFECE6] hover:border-[#EFECE6]/40" title="Copy personalized HTML for this recipient">
+                                    <i class="fas fa-code mr-1"></i>Copy HTML
+                                </button>
+                                <button type="button" id="btn-open-gmail-compose" class="px-2.5 py-1 rounded-lg bg-[#222222] border border-[#2E2E2E] text-[11px] font-bold text-[#EFECE6] hover:border-[#EFECE6]/40" title="Open in Gmail for this recipient">
+                                    <i class="fab fa-google mr-1"></i>Gmail Compose
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Recipient Switcher for Preview -->
+                        <div class="p-2.5 rounded-xl bg-[#161616] border border-[#2E2E2E] space-y-2">
+                            <div class="flex items-center gap-2">
+                                <label for="email-preview-recipient-select" class="text-[11px] font-bold text-[#8E8E8E] shrink-0">Previewing As:</label>
+                                <select id="email-preview-recipient-select" class="flex-1 bg-[#0D0D0D] border border-[#2E2E2E] rounded-lg px-2.5 py-1.5 text-xs text-[#EFECE6] font-bold truncate">
+                                    ${targetEntries.map((entry, idx) => `
+                                        <option value="${escapeHtml(entry.sub.id)}" ${em.previewSubId === entry.sub.id ? 'selected' : ''}>
+                                            #${idx + 1} — ${escapeHtml(entry.contact.name)} (${escapeHtml(entry.contact.email || 'no email')})
+                                        </option>
+                                    `).join('')}
+                                </select>
+                            </div>
+                            <div class="text-[11px] space-y-0.5 pt-1 border-t border-[#222222]">
+                                <p class="text-[#8E8E8E] truncate">To: <strong class="text-[#EFECE6] font-mono">${escapeHtml(previewRendered.recipientName)} &lt;${escapeHtml(previewRendered.recipientEmail || 'no-email')}&gt;</strong></p>
+                                <p class="text-[#8E8E8E] truncate">Subject: <strong id="email-preview-subject-line" class="text-[#EFECE6]">${escapeHtml(previewRendered.subject)}</strong></p>
+                            </div>
+                        </div>
+
+                        <!-- Rendered ZDC Monochrome Email Preview Frame -->
+                        <div class="flex-1 min-h-[380px] rounded-xl border border-[#2E2E2E] overflow-hidden bg-[#0D0D0D]">
+                            <iframe id="email-live-preview-iframe" title="ZDC Branded Email Preview" sandbox="allow-same-origin" class="w-full h-full min-h-[380px] border-0" srcdoc="${escapeHtml(previewRendered.html)}"></iframe>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer / Progress & Send Controls -->
+                <div class="p-3.5 sm:p-4 border-t border-[#2E2E2E] bg-[#121212] flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex-1 min-w-[200px]">
+                        ${em.sending ? `
+                            <div class="space-y-1.5">
+                                <div class="flex items-center justify-between text-xs font-mono">
+                                    <span class="text-[#EFECE6] font-bold"><i class="fas fa-circle-notch fa-spin mr-1.5"></i>Sending personalized emails... (${em.progressDone}/${em.progressTotal})</span>
+                                    <span class="text-[#16A34A]">Sent: ${em.sentCount}</span>
+                                </div>
+                                <div class="w-full h-2 rounded-full bg-[#222222] overflow-hidden">
+                                    <div class="h-full bg-[#EFECE6] transition-all duration-200" style="width: ${em.progressTotal > 0 ? Math.round((em.progressDone / em.progressTotal) * 100) : 0}%"></div>
+                                </div>
+                            </div>
+                        ` : em.lastError ? `
+                            <p class="text-xs text-[#DC2626] font-bold"><i class="fas fa-exclamation-triangle mr-1"></i>${escapeHtml(em.lastError)}</p>
+                        ` : em.sentCount > 0 ? `
+                            <p class="text-xs text-[#16A34A] font-bold"><i class="fas fa-check-circle mr-1"></i>Successfully sent ${em.sentCount} personalized email(s)${em.failedCount > 0 ? ` (${em.failedCount} failed)` : ''}.</p>
+                        ` : `
+                            <p class="text-xs text-[#8E8E8E]">
+                                Each recipient receives their own personalized email with their individual name, email, and form answers.
+                            </p>
+                        `}
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="btn-download-mail-merge-pack" ${activeRecipients.length === 0 || em.sending ? 'disabled' : ''} class="px-3 py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 disabled:opacity-40" title="Download all personalized HTML emails as an archive/bundle">
+                            <i class="fas fa-download mr-1"></i>Download HTML Pack
+                        </button>
+                        <button type="button" id="btn-cancel-email-studio" ${em.sending ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6]">
+                            Close
+                        </button>
+                        <button type="button" id="btn-send-personalized-emails" ${activeRecipients.length === 0 || em.sending ? 'disabled' : ''} class="px-5 py-2 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-xs font-extrabold hover:bg-white disabled:opacity-40 flex items-center gap-1.5">
+                            <i class="fas fa-paper-plane"></i>
+                            Send to ${activeRecipients.length} Recipient${activeRecipients.length === 1 ? '' : 's'}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function refreshEmailLivePreviewOnly(root, form, filtered) {
+    const em = state.emailModal;
+    if (!em?.open) return;
+    const fields = getAllFieldsFromSchema(form?.schema_json);
+    const targetEntries = getEmailCampaignTargetSubmissions(form, filtered);
+    const activeRecipients = targetEntries.filter((e) => e.isIncluded);
+    const previewEntry =
+        targetEntries.find((e) => e.sub.id === em.previewSubId) ||
+        activeRecipients[0] ||
+        targetEntries[0] ||
+        null;
+
+    const previewSubmission = previewEntry?.sub || {
+        id: 'sample_preview',
+        submitted_at: new Date().toISOString(),
+        respondent_name: 'Belal Hatem Arafat',
+        respondent_email: 'belal.hatem14@gmail.com',
+        review_status: 'accepted',
+        answers_json: Object.fromEntries(fields.map((f) => [f.id, f.label]))
+    };
+
+    const rendered = buildZdcBrandedEmailHtml({
+        form,
+        submission: previewSubmission,
+        subject: em.subject,
+        badgeText: em.badgeText,
+        heading: em.heading,
+        bodyText: em.bodyText,
+        ctaLabel: em.ctaLabel,
+        ctaUrl: em.ctaUrl,
+        includeSummaryBox: em.includeSummaryBox,
+        summaryFieldIds: em.summaryFieldIds,
+        footerNote: em.footerNote,
+        siteOrigin: window.location.origin
+    });
+
+    const subjEl = root.querySelector('#email-preview-subject-line');
+    if (subjEl) subjEl.textContent = rendered.subject;
+
+    const iframe = root.querySelector('#email-live-preview-iframe');
+    if (iframe) iframe.setAttribute('srcdoc', rendered.html);
+}
+
+async function sendSinglePersonalizedEmail(em, form, sub) {
+    const rendered = buildZdcBrandedEmailHtml({
+        form,
+        submission: sub,
+        subject: em.subject,
+        badgeText: em.badgeText,
+        heading: em.heading,
+        bodyText: em.bodyText,
+        ctaLabel: em.ctaLabel,
+        ctaUrl: em.ctaUrl,
+        includeSummaryBox: em.includeSummaryBox,
+        summaryFieldIds: em.summaryFieldIds,
+        footerNote: em.footerNote,
+        siteOrigin: window.location.origin
+    });
+
+    if (!rendered.recipientEmail) {
+        throw new Error(`Missing recipient email for ${rendered.recipientName}`);
+    }
+
+    const apiKey = String(em.brevoApiKey || '').trim();
+    const senderEmail = String(em.brevoSenderEmail || 'digital.ic.d3sign@gmail.com').trim();
+    const senderName = String(em.brevoSenderName || 'BUSLA ICD').trim();
+
+    let sentViaBrevo = false;
+
+    // 1. Try server-side Brevo SMTP / API relay (/api/email/send) first (supports both xsmtpsib-... SMTP Password and xkeysib-... API Key)
+    try {
+        const serverRes = await fetch('/api/email/send', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                brevoApiKey: apiKey || undefined,
+                smtpHost: 'smtp-relay.brevo.com',
+                smtpPort: 587,
+                smtpUser: 'a53dd2001@smtp-brevo.com',
+                senderEmail,
+                senderName,
+                toEmail: rendered.recipientEmail,
+                toName: rendered.recipientName,
+                subject: rendered.subject,
+                htmlContent: rendered.html,
+                textContent: rendered.plainText
+            })
+        });
+
+        if (serverRes.status !== 404) {
+            const data = await serverRes.json().catch(() => ({}));
+            if (!serverRes.ok || !data?.ok) {
+                throw new Error(data?.error || `Brevo error (${serverRes.status})`);
+            }
+            sentViaBrevo = true;
+        }
+    } catch (proxyErr) {
+        if (proxyErr?.message && !/Failed to fetch|NetworkError|404/i.test(proxyErr.message)) {
+            throw proxyErr;
+        }
+    }
+
+    // 2. Fallback: Direct browser call to https://api.brevo.com/v3/smtp/email (supports CORS)
+    if (!sentViaBrevo) {
+        if (!apiKey) {
+            throw new Error('Please paste your Brevo SMTP Password (xsmtpsib-...) or API Key (xkeysib-...) in the top bar once.');
+        }
+
+        const directRes = await fetch('https://api.brevo.com/v3/smtp/email', {
+            method: 'POST',
+            headers: {
+                'accept': 'application/json',
+                'content-type': 'application/json',
+                'api-key': apiKey
+            },
+            body: JSON.stringify({
+                sender: {
+                    name: senderName,
+                    email: senderEmail
+                },
+                to: [
+                    {
+                        email: rendered.recipientEmail,
+                        name: rendered.recipientName || rendered.recipientEmail
+                    }
+                ],
+                subject: rendered.subject,
+                htmlContent: rendered.html,
+                textContent: rendered.plainText
+            })
+        });
+
+        if (!directRes.ok) {
+            const errData = await directRes.json().catch(() => ({}));
+            throw new Error(errData?.message || `Brevo API error (${directRes.status})`);
+        }
+    }
+
+    const interpolatedBody = interpolateEmailTemplate(em.bodyText, form, sub);
+    if (em.alsoSendInAppNotification && sub.respondent_user_id) {
+        try {
+            await supabase.from('system_notifications').insert([{
+                title: rendered.subject,
+                content: interpolatedBody.slice(0, 500),
+                type: 'info',
+                target_leader_id: sub.respondent_user_id
+            }]);
+        } catch {
+            // Non-blocking notification insert
+        }
+    }
+}
+
+async function executeEmailCampaignSend(form, filtered) {
+    const em = state.emailModal;
+    if (!em || em.sending) return;
+
+    const targetEntries = getEmailCampaignTargetSubmissions(form, filtered);
+    const activeRecipients = targetEntries.filter((e) => e.isIncluded);
+    if (activeRecipients.length === 0) {
+        notify('No recipients with valid email addresses selected.', 'error');
+        return;
+    }
+
+    const apiKey = String(em.brevoApiKey || '').trim();
+    if (!apiKey && !em.hasServerBrevoKey) {
+        em.showBrevoConfig = true;
+        em.lastError = 'Supabase hides your stored SMTP Password (••••••••) inside its own auth server. Paste your Brevo SMTP Password (xsmtpsib-...) or API Key (xkeysib-...) once in the top bar.';
+        render();
+        setTimeout(() => {
+            document.getElementById('email-brevo-api-key')?.focus();
+        }, 50);
+        return;
+    }
+
+    if (apiKey) {
+        try {
+            localStorage.setItem('zdc_brevo_api_key', apiKey);
+            localStorage.setItem('zdc_brevo_sender_email', em.brevoSenderEmail || 'digital.ic.d3sign@gmail.com');
+            localStorage.setItem('zdc_brevo_sender_name', em.brevoSenderName || 'ZDC — Zagazig Digital Community');
+        } catch {
+            // Ignore storage write errors
+        }
+    }
+
+    em.sending = true;
+    em.progressDone = 0;
+    em.progressTotal = activeRecipients.length;
+    em.sentCount = 0;
+    em.failedCount = 0;
+    em.lastError = '';
+    render();
+
+    for (const entry of activeRecipients) {
+        try {
+            await sendSinglePersonalizedEmail(em, form, entry.sub);
+            em.sentCount += 1;
+        } catch (err) {
+            em.failedCount += 1;
+            em.lastError = err?.message || err?.text || String(err);
+        }
+        em.progressDone += 1;
+        render();
+    }
+
+    em.sending = false;
+    render();
+
+    if (em.sentCount > 0) {
+        notify(`Sent ${em.sentCount} personalized email(s) via Brevo!`, 'success');
+    } else if (em.lastError) {
+        notify(`Brevo email send failed: ${em.lastError}`, 'error');
+    }
+}
+
+function downloadPersonalizedHtmlPack(form, filtered) {
+    const em = state.emailModal;
+    if (!em) return;
+    const targetEntries = getEmailCampaignTargetSubmissions(form, filtered).filter((e) => e.isIncluded);
+    if (targetEntries.length === 0) return;
+
+    const rows = targetEntries.map((entry) => {
+        const rendered = buildZdcBrandedEmailHtml({
+            form,
+            submission: entry.sub,
+            subject: em.subject,
+            badgeText: em.badgeText,
+            heading: em.heading,
+            bodyText: em.bodyText,
+            ctaLabel: em.ctaLabel,
+            ctaUrl: em.ctaUrl,
+            includeSummaryBox: em.includeSummaryBox,
+            summaryFieldIds: em.summaryFieldIds,
+            footerNote: em.footerNote,
+            siteOrigin: window.location.origin
+        });
+        return {
+            name: rendered.recipientName,
+            email: rendered.recipientEmail,
+            subject: rendered.subject,
+            html: rendered.html
+        };
+    });
+
+    const combinedHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Personalized ZDC Email Campaign Pack (${rows.length} Recipients)</title>
+<style>
+  body { background: #090909; color: #EFECE6; font-family: system-ui, sans-serif; margin: 0; padding: 24px; }
+  .pack-header { max-width: 720px; margin: 0 auto 24px auto; padding: 16px 20px; background: #161616; border: 1px solid #2E2E2E; border-radius: 12px; }
+  .email-item { max-width: 720px; margin: 0 auto 32px auto; border: 1px solid #2E2E2E; border-radius: 14px; overflow: hidden; background: #121212; }
+  .email-meta { padding: 12px 18px; border-bottom: 1px solid #2E2E2E; font-size: 12px; font-family: monospace; color: #A09D96; }
+</style>
+</head>
+<body>
+  <div class="pack-header">
+    <h1 style="margin:0 0 6px 0;font-size:18px;">${escapeHtml(form.title)} — Personalized Email Campaign Pack</h1>
+    <p style="margin:0;font-size:12px;color:#8E8E8E;">Generated ${rows.length} personalized ZDC HTML emails.</p>
+  </div>
+  ${rows.map((r, i) => `
+    <div class="email-item">
+      <div class="email-meta">
+        <strong>#${i + 1} To:</strong> ${escapeHtml(r.name)} &lt;${escapeHtml(r.email)}&gt;<br/>
+        <strong>Subject:</strong> ${escapeHtml(r.subject)}
+      </div>
+      <div>${r.html}</div>
+    </div>
+  `).join('')}
+</body>
+</html>`;
+
+    const blob = new Blob([combinedHtml], { type: 'text/html;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${sanitizeSlug(form.slug || form.title || 'zdc-form')}-personalized-emails.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify(`Downloaded ${rows.length} personalized HTML emails`, 'success');
 }
 
 function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) {
@@ -2724,35 +3764,343 @@ function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) 
         await fetchFormSubmissions(form.id);
     });
 
-    // Exports
-    root.querySelector('#btn-export-csv')?.addEventListener('click', () => {
-        const { csvWithBom } = buildExportDataset(form, filtered);
-        const blob = new Blob([csvWithBom], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${sanitizeSlug(form.slug)}-responses.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
-        notify(`Exported ${filtered.length} rows to CSV`, 'success');
-    });
-
+    // Open Custom Column Export Modal for Excel & CSV
     root.querySelector('#btn-export-xlsx')?.addEventListener('click', () => {
-        const { headers, rows } = buildExportDataset(form, filtered);
-        if (typeof window.XLSX !== 'undefined') {
-            const ws = window.XLSX.utils.aoa_to_sheet([headers, ...rows]);
-            const wb = window.XLSX.utils.book_new();
-            window.XLSX.utils.book_append_sheet(wb, ws, 'Responses');
-            window.XLSX.writeFile(wb, `${sanitizeSlug(form.slug)}-responses.xlsx`);
-            notify(`Exported ${filtered.length} rows to Excel (.xlsx)`, 'success');
-        } else {
-            root.querySelector('#btn-export-csv')?.click();
-        }
+        openExportConfigModal(form, 'xlsx');
+    });
+    root.querySelector('#btn-export-csv')?.addEventListener('click', () => {
+        openExportConfigModal(form, 'csv');
     });
 
     root.querySelector('#btn-print-summary')?.addEventListener('click', () => {
         triggerPrintReport(form, fields, filtered, null);
     });
+
+    // Open Email Studio Modal (Top bar, Bulk bar, Single row, or Inspector)
+    root.querySelector('#btn-open-email-studio')?.addEventListener('click', () => {
+        openEmailCampaignModal(form, {
+            targetMode: state.selectedSubmissionIds.size > 0 ? 'selected' : 'filtered'
+        });
+    });
+    root.querySelector('#btn-bulk-email-subs')?.addEventListener('click', () => {
+        openEmailCampaignModal(form, { targetMode: 'selected' });
+    });
+    root.querySelectorAll('[data-email-single-sub]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const subId = btn.getAttribute('data-email-single-sub');
+            if (subId) {
+                openEmailCampaignModal(form, { singleSubId: subId });
+            }
+        });
+    });
+
+    // Bind Export Config Modal Events
+    if (state.exportModal?.open) {
+        const closeExportModal = () => {
+            state.exportModal = null;
+            render();
+        };
+        root.querySelector('#btn-close-export-modal')?.addEventListener('click', closeExportModal);
+        root.querySelector('#btn-cancel-export-modal')?.addEventListener('click', closeExportModal);
+
+        root.querySelectorAll('[data-export-format]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.exportModal.format = btn.getAttribute('data-export-format');
+                render();
+            });
+        });
+
+        root.querySelectorAll('[data-export-scope]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                state.exportModal.scope = btn.getAttribute('data-export-scope');
+                render();
+            });
+        });
+
+        root.querySelectorAll('[data-export-preset]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const preset = btn.getAttribute('data-export-preset');
+                const allCols = getAvailableExportColumns(form);
+                if (preset === 'all') {
+                    state.exportModal.selectedKeys = new Set(allCols.map((c) => c.key));
+                } else if (preset === 'questions_only') {
+                    state.exportModal.selectedKeys = new Set(
+                        allCols.filter((c) => c.category === 'question').map((c) => c.key)
+                    );
+                } else if (preset === 'contact_only') {
+                    const contactKeys = allCols
+                        .filter(
+                            (c) =>
+                                c.key === 'meta:respondent_name' ||
+                                c.key === 'meta:respondent_email' ||
+                                c.key === 'meta:review_status' ||
+                                c.key === 'meta:submitted_at' ||
+                                /(name|email|phone|mobile|whatsapp|الاسم|بريد|تليفون|هاتف|موبايل)/i.test(c.label)
+                        )
+                        .map((c) => c.key);
+                    state.exportModal.selectedKeys = new Set(contactKeys);
+                } else if (preset === 'none') {
+                    state.exportModal.selectedKeys = new Set();
+                }
+                saveExportColumnPrefs(form);
+                render();
+            });
+        });
+
+        root.querySelectorAll('[data-export-col-toggle]').forEach((chk) => {
+            chk.addEventListener('change', () => {
+                const key = chk.getAttribute('data-export-col-toggle');
+                if (chk.checked) state.exportModal.selectedKeys.add(key);
+                else state.exportModal.selectedKeys.delete(key);
+                saveExportColumnPrefs(form);
+                render();
+            });
+        });
+
+        root.querySelectorAll('[data-export-col-move]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const key = btn.getAttribute('data-export-col-move');
+                const dir = btn.getAttribute('data-dir');
+                const list = [...state.exportModal.orderedKeys];
+                const idx = list.indexOf(key);
+                if (idx === -1) return;
+                const swapIdx = dir === 'up' ? idx - 1 : idx + 1;
+                if (swapIdx < 0 || swapIdx >= list.length) return;
+                [list[idx], list[swapIdx]] = [list[swapIdx], list[idx]];
+                state.exportModal.orderedKeys = list;
+                saveExportColumnPrefs(form);
+                render();
+            });
+        });
+
+        root.querySelector('#btn-confirm-custom-export')?.addEventListener('click', () => {
+            executeCustomExport(form, filtered);
+        });
+    }
+
+    // Bind Email Studio Modal Events
+    if (state.emailModal?.open) {
+        const em = state.emailModal;
+        const closeEmailStudio = () => {
+            if (em.sending) return;
+            state.emailModal = null;
+            render();
+        };
+        root.querySelector('#btn-close-email-studio')?.addEventListener('click', closeEmailStudio);
+        root.querySelector('#btn-cancel-email-studio')?.addEventListener('click', closeEmailStudio);
+
+        root.querySelectorAll('[data-email-target]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                em.targetMode = btn.getAttribute('data-email-target');
+                render();
+            });
+        });
+
+        root.querySelectorAll('[data-email-recip-toggle]').forEach((chk) => {
+            chk.addEventListener('change', () => {
+                const subId = chk.getAttribute('data-email-recip-toggle');
+                if (chk.checked) em.excludedSubIds.delete(subId);
+                else em.excludedSubIds.add(subId);
+                render();
+            });
+        });
+
+        root.querySelectorAll('[data-email-preview-pick]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                em.previewSubId = btn.getAttribute('data-email-preview-pick');
+                render();
+            });
+        });
+
+        root.querySelector('#email-preview-recipient-select')?.addEventListener('change', (e) => {
+            em.previewSubId = e.target.value;
+            render();
+        });
+
+        root.querySelectorAll('[data-email-preset]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const key = btn.getAttribute('data-email-preset');
+                const presets = getEmailPresetsForForm(form);
+                const p = presets[key];
+                if (!p) return;
+                em.presetKey = key;
+                em.subject = p.subject;
+                em.badgeText = p.badgeText;
+                em.heading = p.heading;
+                em.bodyText = p.bodyText;
+                em.ctaLabel = p.ctaLabel;
+                em.ctaUrl = p.ctaUrl;
+                render();
+            });
+        });
+
+        // Track focused input so merge tag chips insert at cursor position
+        root.querySelectorAll('[data-merge-target="true"]').forEach((inp) => {
+            inp.addEventListener('focus', () => {
+                em.activeInputId = inp.id;
+            });
+        });
+
+        const bindLiveField = (selector, stateProp) => {
+            const el = root.querySelector(selector);
+            el?.addEventListener('input', (e) => {
+                em[stateProp] = e.target.value;
+                refreshEmailLivePreviewOnly(root, form, filtered);
+            });
+        };
+        bindLiveField('#email-studio-subject', 'subject');
+        bindLiveField('#email-studio-badge', 'badgeText');
+        bindLiveField('#email-studio-heading', 'heading');
+        bindLiveField('#email-studio-body', 'bodyText');
+        bindLiveField('#email-studio-cta-label', 'ctaLabel');
+        bindLiveField('#email-studio-cta-url', 'ctaUrl');
+
+        root.querySelectorAll('[data-insert-merge-tag]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const tag = btn.getAttribute('data-insert-merge-tag') || '';
+                const targetId = em.activeInputId || 'email-studio-body';
+                const inp = root.querySelector(`#${CSS.escape(targetId)}`) || root.querySelector('#email-studio-body');
+                if (!inp) return;
+
+                const start = typeof inp.selectionStart === 'number' ? inp.selectionStart : inp.value.length;
+                const end = typeof inp.selectionEnd === 'number' ? inp.selectionEnd : inp.value.length;
+                const nextValue = inp.value.slice(0, start) + tag + inp.value.slice(end);
+                inp.value = nextValue;
+
+                const propMap = {
+                    'email-studio-subject': 'subject',
+                    'email-studio-badge': 'badgeText',
+                    'email-studio-heading': 'heading',
+                    'email-studio-body': 'bodyText',
+                    'email-studio-cta-label': 'ctaLabel',
+                    'email-studio-cta-url': 'ctaUrl'
+                };
+                const prop = propMap[inp.id] || 'bodyText';
+                em[prop] = nextValue;
+
+                inp.focus();
+                const cursor = start + tag.length;
+                inp.setSelectionRange(cursor, cursor);
+                refreshEmailLivePreviewOnly(root, form, filtered);
+            });
+        });
+
+        root.querySelector('#email-studio-include-summary')?.addEventListener('change', (e) => {
+            em.includeSummaryBox = e.target.checked;
+            render();
+        });
+
+        root.querySelectorAll('[data-summary-field-toggle]').forEach((chk) => {
+            chk.addEventListener('change', () => {
+                const fid = chk.getAttribute('data-summary-field-toggle');
+                if (chk.checked && !em.summaryFieldIds.includes(fid)) {
+                    em.summaryFieldIds.push(fid);
+                } else if (!chk.checked) {
+                    em.summaryFieldIds = em.summaryFieldIds.filter((id) => id !== fid);
+                }
+                render();
+            });
+        });
+
+        root.querySelector('#btn-toggle-brevo-config')?.addEventListener('click', () => {
+            em.showBrevoConfig = !em.showBrevoConfig;
+            render();
+        });
+
+        root.querySelector('#email-brevo-api-key')?.addEventListener('input', (e) => {
+            em.brevoApiKey = e.target.value.trim();
+            try {
+                localStorage.setItem('zdc_brevo_api_key', em.brevoApiKey);
+            } catch {
+                // Ignore
+            }
+        });
+
+        root.querySelector('#email-brevo-sender-email')?.addEventListener('input', (e) => {
+            em.brevoSenderEmail = e.target.value.trim();
+            try {
+                localStorage.setItem('zdc_brevo_sender_email', em.brevoSenderEmail);
+            } catch {
+                // Ignore
+            }
+        });
+
+        root.querySelector('#btn-save-brevo-key')?.addEventListener('click', () => {
+            const keyInput = root.querySelector('#email-brevo-api-key');
+            const senderInput = root.querySelector('#email-brevo-sender-email');
+            if (keyInput) em.brevoApiKey = keyInput.value.trim();
+            if (senderInput && senderInput.value.trim()) em.brevoSenderEmail = senderInput.value.trim();
+            if (!em.brevoApiKey) {
+                notify('Please paste your Brevo SMTP Password (xsmtpsib-...) or API Key (xkeysib-...)', 'error');
+                return;
+            }
+            try {
+                localStorage.setItem('zdc_brevo_api_key', em.brevoApiKey);
+                localStorage.setItem('zdc_brevo_sender_email', em.brevoSenderEmail);
+            } catch {
+                // Ignore
+            }
+            em.showBrevoConfig = false;
+            em.lastError = '';
+            notify('Brevo credentials saved! Ready to send emails.', 'success');
+            render();
+        });
+
+        root.querySelector('#btn-copy-preview-html')?.addEventListener('click', () => {
+            const targetEntries = getEmailCampaignTargetSubmissions(form, filtered);
+            const entry = targetEntries.find((e) => e.sub.id === em.previewSubId) || targetEntries[0];
+            if (!entry) return;
+            const rendered = buildZdcBrandedEmailHtml({
+                form,
+                submission: entry.sub,
+                subject: em.subject,
+                badgeText: em.badgeText,
+                heading: em.heading,
+                bodyText: em.bodyText,
+                ctaLabel: em.ctaLabel,
+                ctaUrl: em.ctaUrl,
+                includeSummaryBox: em.includeSummaryBox,
+                summaryFieldIds: em.summaryFieldIds,
+                footerNote: em.footerNote,
+                siteOrigin: window.location.origin
+            });
+            copyText(rendered.html, `Copied personalized HTML for ${rendered.recipientName}`);
+        });
+
+        root.querySelector('#btn-open-gmail-compose')?.addEventListener('click', () => {
+            const targetEntries = getEmailCampaignTargetSubmissions(form, filtered);
+            const entry = targetEntries.find((e) => e.sub.id === em.previewSubId) || targetEntries[0];
+            if (!entry) return;
+            const rendered = buildZdcBrandedEmailHtml({
+                form,
+                submission: entry.sub,
+                subject: em.subject,
+                badgeText: em.badgeText,
+                heading: em.heading,
+                bodyText: em.bodyText,
+                ctaLabel: em.ctaLabel,
+                ctaUrl: em.ctaUrl,
+                includeSummaryBox: em.includeSummaryBox,
+                summaryFieldIds: em.summaryFieldIds,
+                footerNote: em.footerNote,
+                siteOrigin: window.location.origin
+            });
+            const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(rendered.recipientEmail)}&su=${encodeURIComponent(rendered.subject)}&body=${encodeURIComponent(rendered.plainText)}`;
+            const a = document.createElement('a');
+            a.href = gmailUrl;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.click();
+        });
+
+        root.querySelector('#btn-download-mail-merge-pack')?.addEventListener('click', () => {
+            downloadPersonalizedHtmlPack(form, filtered);
+        });
+
+        root.querySelector('#btn-send-personalized-emails')?.addEventListener('click', () => {
+            executeEmailCampaignSend(form, filtered);
+        });
+    }
 
     // Inspector modal
     root.querySelectorAll('[data-inspect-sub]').forEach((btn) => {
@@ -2771,6 +4119,13 @@ function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) 
     };
     root.querySelector('#btn-close-inspector')?.addEventListener('click', closeInsp);
     root.querySelector('#btn-cancel-inspector')?.addEventListener('click', closeInsp);
+    root.querySelector('#btn-inspector-email-sub')?.addEventListener('click', () => {
+        if (state.inspectingSubmission) {
+            const subId = state.inspectingSubmission.id;
+            state.inspectingSubmission = null;
+            openEmailCampaignModal(form, { singleSubId: subId });
+        }
+    });
     root.querySelector('#btn-print-single-sub')?.addEventListener('click', () => {
         if (state.inspectingSubmission) {
             triggerPrintReport(form, fields, [], state.inspectingSubmission);
@@ -2870,11 +4225,12 @@ function triggerPrintReport(form, fields, submissionsList, singleSubmission) {
     }
 
     if (singleSubmission) {
+        const contact = resolveSubmissionContact(form, singleSubmission);
         sheet.innerHTML = `
             <div style="font-family: 'Plus Jakarta Sans', sans-serif; color: #111; padding: 24px;">
                 <h1 style="font-size: 20px; font-weight: 800; margin-bottom: 4px;">${escapeHtml(form.title)}</h1>
                 <p style="font-size: 12px; color: #555; margin-bottom: 16px;">
-                    Respondent: ${escapeHtml(singleSubmission.respondent_name || 'Guest')} (${escapeHtml(singleSubmission.respondent_email || 'N/A')}) ·
+                    Respondent: ${escapeHtml(contact.name || 'Guest')} (${escapeHtml(contact.email || 'N/A')}) ·
                     Submitted: ${new Date(singleSubmission.submitted_at).toLocaleString('en-GB')} ·
                     Status: ${(singleSubmission.review_status || 'pending').toUpperCase()}
                 </p>
@@ -2908,14 +4264,17 @@ function triggerPrintReport(form, fields, submissionsList, singleSubmission) {
                         </tr>
                     </thead>
                     <tbody>
-                        ${submissionsList.map((s) => `
+                        ${submissionsList.map((s) => {
+                            const contact = resolveSubmissionContact(form, s);
+                            return `
                             <tr>
-                                <td style="border: 1px solid #ccc; padding: 6px;">${escapeHtml(s.respondent_name || 'Guest')}</td>
+                                <td style="border: 1px solid #ccc; padding: 6px;">${escapeHtml(contact.name || 'Guest')}</td>
                                 <td style="border: 1px solid #ccc; padding: 6px;">${new Date(s.submitted_at).toLocaleDateString('en-GB')}</td>
                                 <td style="border: 1px solid #ccc; padding: 6px;">${escapeHtml(s.review_status || 'pending')}</td>
                                 ${fields.slice(0, 5).map((f) => `<td style="border: 1px solid #ccc; padding: 6px;">${escapeHtml(formatAnswerDisplay(f, s.answers_json?.[f.id]))}</td>`).join('')}
                             </tr>
-                        `).join('')}
+                        `;
+                        }).join('')}
                     </tbody>
                 </table>
             </div>

@@ -15,10 +15,12 @@ try {
 
 if (express) {
   const { createAgentApiRouter } = require('./server/agent-api-router');
+  const { createEmailApiRouter } = require('./server/email-api-router');
   const app = express();
 
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '2mb' }));
   app.use('/api/agent/v1', createAgentApiRouter(express));
+  app.use('/api/email', createEmailApiRouter(express));
 
   app.use(express.static(ROOT_DIR, {
     dotfiles: 'ignore',

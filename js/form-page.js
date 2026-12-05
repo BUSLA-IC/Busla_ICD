@@ -10,8 +10,8 @@ import {
     isAdminRole,
     generateSubmissionUuid,
     formatSubmissionError
-} from './forms-core.js?v=2.9.0';
-import { mountFormRenderer, renderFormHeaderBrandMarkup } from './form-renderer.js?v=2.9.0';
+} from './forms-core.js?v=2.10.0';
+import { mountFormRenderer, renderFormHeaderBrandMarkup } from './form-renderer.js?v=2.10.0';
 
 function getBrowserFingerprint() {
     const key = 'zdc_form_client_fp';

@@ -1141,37 +1141,152 @@ export function sanitizeCsvCell(rawValue) {
     return `"${escaped}"`;
 }
 
-export function buildExportDataset(form, submissions = []) {
+export function resolveSubmissionContact(form, submission = {}) {
     const fields = getAllFieldsFromSchema(form?.schema_json);
-    const headers = [
-        'Submission ID',
-        'Submitted At',
-        'Respondent Name',
-        'Respondent Email',
-        'Respondent Role',
-        'Review Status',
-        'Review Notes',
-        ...fields.map((f) => f.label)
+    const answers = submission?.answers_json || {};
+    const fieldMapById = {};
+    const fieldMapByLabel = {};
+    const fieldMapByLowerLabel = {};
+
+    fields.forEach((f) => {
+        const rawVal = answers[f.id];
+        let display = '';
+        if (f.type === 'file' && rawVal && typeof rawVal === 'object') {
+            display = rawVal.url || rawVal.name || '';
+        } else {
+            const fmt = formatAnswerDisplay(f, rawVal);
+            display = fmt === '—' ? '' : fmt;
+        }
+        fieldMapById[f.id] = display;
+        if (f.label) {
+            fieldMapByLabel[f.label] = display;
+            fieldMapByLowerLabel[String(f.label).trim().toLowerCase()] = display;
+        }
+    });
+
+    let name = String(submission?.respondent_name || '').trim();
+    if (!name || name.toLowerCase() === 'guest') {
+        const exactNameField = fields.find(
+            (f) =>
+                /^(full\s*name|name|student\s*name|your\s*name|applicant\s*name|الاسم|اسم\s*الطالب|الاسم\s*بالكامل)/i.test(
+                    String(f.label || '').trim()
+                ) && fieldMapById[f.id]
+        );
+        const partialNameField =
+            exactNameField ||
+            fields.find(
+                (f) =>
+                    /(name|الاسم|اسم)/i.test(String(f.label || '')) &&
+                    f.type !== 'file' &&
+                    f.type !== 'email' &&
+                    fieldMapById[f.id]
+            );
+        if (partialNameField && fieldMapById[partialNameField.id]) {
+            name = fieldMapById[partialNameField.id];
+        }
+    }
+    if (!name) name = 'Guest';
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    let email = String(submission?.respondent_email || '').trim();
+    if (!emailRegex.test(email)) {
+        const emailField =
+            fields.find((f) => f.type === 'email' && emailRegex.test(String(fieldMapById[f.id] || '').trim())) ||
+            fields.find(
+                (f) =>
+                    /(email|e-mail|بريد|ايميل|إيميل)/i.test(String(f.label || '')) &&
+                    emailRegex.test(String(fieldMapById[f.id] || '').trim())
+            );
+        if (emailField) {
+            email = String(fieldMapById[emailField.id]).trim();
+        }
+    }
+
+    let phone = '';
+    const phoneField =
+        fields.find((f) => f.type === 'phone' && fieldMapById[f.id]) ||
+        fields.find((f) => /(phone|mobile|whatsapp|تليفون|هاتف|موبايل|واتس)/i.test(String(f.label || '')) && fieldMapById[f.id]);
+    if (phoneField) {
+        phone = String(fieldMapById[phoneField.id]).trim();
+    }
+
+    return {
+        name,
+        email,
+        phone,
+        role: submission?.respondent_role || 'guest',
+        status: submission?.review_status || 'pending',
+        submittedAt: submission?.submitted_at || '',
+        reviewNotes: submission?.review_notes || '',
+        fieldMapById,
+        fieldMapByLabel,
+        fieldMapByLowerLabel
+    };
+}
+
+export function getAvailableExportColumns(form) {
+    const fields = getAllFieldsFromSchema(form?.schema_json);
+    const metaColumns = [
+        { key: 'meta:id', label: 'Submission ID', category: 'meta', defaultSelected: true },
+        { key: 'meta:submitted_at', label: 'Submitted At', category: 'meta', defaultSelected: true },
+        { key: 'meta:respondent_name', label: 'Respondent Name', category: 'meta', defaultSelected: true },
+        { key: 'meta:respondent_email', label: 'Respondent Email', category: 'meta', defaultSelected: true },
+        { key: 'meta:respondent_role', label: 'Respondent Role', category: 'meta', defaultSelected: true },
+        { key: 'meta:review_status', label: 'Review Status', category: 'meta', defaultSelected: true },
+        { key: 'meta:review_notes', label: 'Review Notes', category: 'meta', defaultSelected: true }
     ];
+    const questionColumns = fields.map((f) => ({
+        key: `field:${f.id}`,
+        fieldId: f.id,
+        label: f.label || f.id,
+        type: f.type,
+        category: 'question',
+        defaultSelected: true
+    }));
+    return [...metaColumns, ...questionColumns];
+}
+
+export function buildExportDataset(form, submissions = [], options = {}) {
+    const allColumns = getAvailableExportColumns(form);
+    const columnMap = new Map(allColumns.map((col) => [col.key, col]));
+
+    let activeColumns = allColumns;
+    if (Array.isArray(options?.selectedColumnKeys)) {
+        const picked = options.selectedColumnKeys
+            .map((key) => columnMap.get(key))
+            .filter(Boolean);
+        activeColumns = picked;
+    }
+
+    const headers = activeColumns.map((col) => col.label);
+    const columnKeys = activeColumns.map((col) => col.key);
 
     const rows = submissions.map((sub) => {
-        const base = [
-            sub.id || '',
-            sub.submitted_at ? new Date(sub.submitted_at).toISOString() : '',
-            sub.respondent_name || 'Guest',
-            sub.respondent_email || '',
-            sub.respondent_role || 'guest',
-            sub.review_status || 'pending',
-            sub.review_notes || ''
-        ];
-        const answers = fields.map((f) => {
-            const val = sub.answers_json?.[f.id];
-            if (f.type === 'file' && val && typeof val === 'object') {
-                return val.url || val.name || '';
+        const contact = resolveSubmissionContact(form, sub);
+        return activeColumns.map((col) => {
+            switch (col.key) {
+                case 'meta:id':
+                    return sub.id || '';
+                case 'meta:submitted_at':
+                    return sub.submitted_at ? new Date(sub.submitted_at).toISOString() : '';
+                case 'meta:respondent_name':
+                    return contact.name || 'Guest';
+                case 'meta:respondent_email':
+                    return contact.email || '';
+                case 'meta:respondent_role':
+                    return sub.respondent_role || 'guest';
+                case 'meta:review_status':
+                    return sub.review_status || 'pending';
+                case 'meta:review_notes':
+                    return sub.review_notes || '';
+                default: {
+                    if (col.fieldId) {
+                        return contact.fieldMapById[col.fieldId] ?? '';
+                    }
+                    return '';
+                }
             }
-            return formatAnswerDisplay(f, val) === '—' ? '' : formatAnswerDisplay(f, val);
         });
-        return [...base, ...answers];
     });
 
     const csvLines = [
@@ -1180,5 +1295,259 @@ export function buildExportDataset(form, submissions = []) {
     ];
     const csvWithBom = '\uFEFF' + csvLines.join('\r\n');
 
-    return { headers, rows, csvWithBom };
+    return { headers, rows, csvWithBom, columnKeys };
 }
+
+export function getEmailMergeTags(form) {
+    const fields = getAllFieldsFromSchema(form?.schema_json);
+    const systemTags = [
+        { tag: '{{name}}', token: 'name', label: 'Respondent Name', category: 'system' },
+        { tag: '{{email}}', token: 'email', label: 'Respondent Email', category: 'system' },
+        { tag: '{{phone}}', token: 'phone', label: 'Respondent Phone', category: 'system' },
+        { tag: '{{form_title}}', token: 'form_title', label: 'Form Title', category: 'system' },
+        { tag: '{{status}}', token: 'status', label: 'Review Status', category: 'system' },
+        { tag: '{{submitted_at}}', token: 'submitted_at', label: 'Submission Date', category: 'system' },
+        { tag: '{{review_notes}}', token: 'review_notes', label: 'Review Notes', category: 'system' }
+    ];
+    const questionTags = fields.map((f) => ({
+        tag: `{{${f.label}}}`,
+        token: f.label,
+        fieldId: f.id,
+        label: f.label,
+        category: 'question'
+    }));
+    return [...systemTags, ...questionTags];
+}
+
+export function interpolateEmailTemplate(templateStr = '', form = {}, submission = {}) {
+    const raw = String(templateStr ?? '');
+    if (!raw) return '';
+    const contact = resolveSubmissionContact(form, submission);
+
+    return raw.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_, rawToken) => {
+        const token = String(rawToken || '').trim();
+        const lower = token.toLowerCase();
+
+        if (lower === 'name' || lower === 'respondent_name') return contact.name || 'Applicant';
+        if (lower === 'email' || lower === 'respondent_email') return contact.email || '';
+        if (lower === 'phone' || lower === 'respondent_phone') return contact.phone || '';
+        if (lower === 'form_title' || lower === 'form') return form?.title || 'ZDC Form';
+        if (lower === 'status' || lower === 'review_status') return String(contact.status || 'pending').toUpperCase();
+        if (lower === 'submitted_at' || lower === 'date') {
+            if (!contact.submittedAt) return '';
+            const dt = new Date(contact.submittedAt);
+            return Number.isNaN(dt.getTime())
+                ? String(contact.submittedAt)
+                : dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+        }
+        if (lower === 'review_notes' || lower === 'notes') return contact.reviewNotes || '';
+
+        if (Object.prototype.hasOwnProperty.call(contact.fieldMapById, token)) {
+            return contact.fieldMapById[token] || '';
+        }
+        if (Object.prototype.hasOwnProperty.call(contact.fieldMapByLowerLabel, lower)) {
+            return contact.fieldMapByLowerLabel[lower] || '';
+        }
+        return '';
+    });
+}
+
+function escapeEmailHtml(str = '') {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+export function buildZdcBrandedEmailHtml(options = {}) {
+    const {
+        form = {},
+        submission = {},
+        subject = '',
+        badgeText = '',
+        heading = '',
+        bodyText = '',
+        ctaLabel = '',
+        ctaUrl = '',
+        includeSummaryBox = true,
+        summaryFieldIds = null,
+        footerNote = '',
+        siteOrigin = 'https://zdc-org.github.io'
+    } = options;
+
+    const contact = resolveSubmissionContact(form, submission);
+    const fields = getAllFieldsFromSchema(form?.schema_json);
+
+    const resolvedSubject = interpolateEmailTemplate(subject || `Update regarding ${form?.title || 'ZDC Form'}`, form, submission);
+    const resolvedBadge = interpolateEmailTemplate(badgeText, form, submission).trim();
+    const resolvedHeading = interpolateEmailTemplate(heading || `Hello {{name}},`, form, submission).trim();
+    const resolvedBodyRaw = interpolateEmailTemplate(bodyText, form, submission).trim();
+    const resolvedCtaLabel = interpolateEmailTemplate(ctaLabel, form, submission).trim();
+    const resolvedCtaUrl = interpolateEmailTemplate(ctaUrl, form, submission).trim();
+    const resolvedFooterNote = interpolateEmailTemplate(footerNote, form, submission).trim();
+
+    const paragraphs = resolvedBodyRaw
+        ? resolvedBodyRaw
+              .split(/\n{2,}/)
+              .map((para) => {
+                  const lines = para
+                      .split('\n')
+                      .map((l) => escapeEmailHtml(l))
+                      .join('<br />');
+                  return `<p style="margin:0 0 18px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.7;color:#A09D96;">${lines}</p>`;
+              })
+              .join('')
+        : '';
+
+    let summaryRowsHtml = '';
+    const summaryPlainTextLines = [];
+    if (includeSummaryBox) {
+        const chosenFields = Array.isArray(summaryFieldIds)
+            ? fields.filter((f) => summaryFieldIds.includes(f.id))
+            : fields;
+
+        const nonEmptyEntries = chosenFields
+            .map((f) => ({
+                label: f.label || f.id,
+                value: contact.fieldMapById[f.id] || ''
+            }))
+            .filter((entry) => entry.value !== '');
+
+        if (nonEmptyEntries.length > 0) {
+            const trs = nonEmptyEntries
+                .map((entry, idx) => {
+                    summaryPlainTextLines.push(`${entry.label}: ${entry.value}`);
+                    const borderBottom = idx < nonEmptyEntries.length - 1 ? 'border-bottom:1px solid #2A2A2A;' : '';
+                    return `<tr>
+                        <td style="padding:10px 14px;${borderBottom}font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;color:#78756F;text-transform:uppercase;letter-spacing:0.05em;width:38%;vertical-align:top;">
+                            ${escapeEmailHtml(entry.label)}
+                        </td>
+                        <td style="padding:10px 14px;${borderBottom}font-family:'JetBrains Mono','Courier New',monospace,sans-serif;font-size:13px;font-weight:600;color:#EFECE6;vertical-align:top;word-break:break-word;">
+                            ${escapeEmailHtml(entry.value)}
+                        </td>
+                    </tr>`;
+                })
+                .join('');
+
+            summaryRowsHtml = `
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0;background-color:#222222;border:1px solid #2E2E2E;border-radius:10px;overflow:hidden;">
+                <tr>
+                    <td colspan="2" style="padding:10px 14px;background-color:#1A1A1A;border-bottom:1px solid #2E2E2E;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#A09D96;">
+                        Recorded Submission Details
+                    </td>
+                </tr>
+                ${trs}
+            </table>`;
+        }
+    }
+
+    const badgeHtml = resolvedBadge
+        ? `<div style="margin-bottom:18px;">
+            <span style="display:inline-block;padding:5px 12px;background-color:#222222;border:1px solid #2E2E2E;border-radius:6px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#EFECE6;">
+                ${escapeEmailHtml(resolvedBadge)}
+            </span>
+        </div>`
+        : '';
+
+    const ctaHtml =
+        resolvedCtaLabel && resolvedCtaUrl
+            ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 10px 0;">
+                <tr>
+                    <td align="center" bgcolor="#EFECE6" style="border-radius:8px;">
+                        <a href="${escapeEmailHtml(resolvedCtaUrl)}" target="_blank" style="display:inline-block;padding:13px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;font-weight:700;color:#0D0D0D;text-decoration:none;letter-spacing:0.01em;border-radius:8px;background-color:#EFECE6;border:1px solid #EFECE6;">
+                            ${escapeEmailHtml(resolvedCtaLabel)} &rarr;
+                        </a>
+                    </td>
+                </tr>
+            </table>`
+            : '';
+
+    const footerNoteHtml = resolvedFooterNote
+        ? `<p style="margin:18px 0 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#6E6B65;">${escapeEmailHtml(resolvedFooterNote)}</p>`
+        : '';
+
+    const logoOrigin = String(siteOrigin || 'https://zdc-org.github.io').replace(/\/+$/, '');
+    const logoUrl = `${logoOrigin}/assets/icons/zdc-icon-192.png`;
+    const formTitleText = String(form?.title || '').trim();
+    const formTitleHtml = formTitleText
+        ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid #222222;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:500;color:#A09D96;line-height:1.45;word-break:break-word;">
+                ${escapeEmailHtml(formTitleText)}
+              </div>`
+        : '';
+
+    const html = `<!DOCTYPE html>
+<html lang="en" dir="auto">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
+  <title>${escapeEmailHtml(resolvedSubject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#0D0D0D;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#0D0D0D;padding:28px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:#161616;border:1px solid #2E2E2E;border-radius:14px;overflow:hidden;">
+          <tr>
+            <td align="center" style="padding:28px 24px 22px 24px;border-bottom:1px solid #242424;background-color:#121212;text-align:center;">
+              <img src="${escapeEmailHtml(logoUrl)}" alt="ZDC" width="56" height="56" style="display:block;width:56px;height:56px;margin:0 auto 12px auto;border-radius:12px;border:1px solid #2E2E2E;background-color:#0D0D0D;" />
+              <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;font-weight:800;letter-spacing:0.06em;color:#EFECE6;line-height:1.2;">
+                ZDC
+              </div>
+              <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:10px;font-weight:600;letter-spacing:0.16em;text-transform:uppercase;color:#8E8E8E;margin-top:4px;line-height:1.4;">
+                ZAGAZIG DIGITAL COMMUNITY
+              </div>
+              ${formTitleHtml}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 24px 26px 24px;" dir="auto">
+              ${badgeHtml}
+              <h1 style="margin:0 0 14px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:21px;font-weight:700;line-height:1.35;letter-spacing:-0.015em;color:#EFECE6;">
+                ${escapeEmailHtml(resolvedHeading)}
+              </h1>
+              ${paragraphs}
+              ${summaryRowsHtml}
+              ${ctaHtml}
+              ${footerNoteHtml}
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:20px 24px;background-color:#111111;border-top:1px solid #242424;text-align:center;">
+              <p style="margin:0 0 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#A09D96;">
+                Zagazig Digital Community (ZDC)
+              </p>
+              <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;line-height:1.6;color:#6E6B65;">
+                Faculty of Engineering, Zagazig University &bull; IC Design &amp; Digital Electronics Community
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+    const plainTextParts = [
+        resolvedHeading,
+        '',
+        resolvedBodyRaw,
+        summaryPlainTextLines.length ? '\n--- Recorded Submission Details ---\n' + summaryPlainTextLines.join('\n') : '',
+        resolvedCtaLabel && resolvedCtaUrl ? `\n${resolvedCtaLabel}: ${resolvedCtaUrl}` : '',
+        resolvedFooterNote ? `\n${resolvedFooterNote}` : '',
+        '\n--\nZagazig Digital Community (ZDC)'
+    ].filter(Boolean);
+
+    return {
+        subject: resolvedSubject,
+        html,
+        plainText: plainTextParts.join('\n'),
+        recipientName: contact.name,
+        recipientEmail: contact.email,
+        contact
+    };
+}
+

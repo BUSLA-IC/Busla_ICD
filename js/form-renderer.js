@@ -11,7 +11,7 @@ import {
     resolveNextSectionIndex,
     validateSectionAnswers,
     sanitizeSubmissionUrl
-} from './forms-core.js?v=2.9.0';
+} from './forms-core.js?v=2.10.0';
 
 export function renderFormHeaderBrandMarkup(header = {}) {
     const coverUrl = String(header?.cover_image_url || '').trim();

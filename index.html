@@ -2015,15 +2015,15 @@
                 renderPublicCoursesList(courses);
             } catch (err) {
                 if (!shouldSuppressFetchError(err)) {
-                    console.error("Error loading public courses:", formatErrorMessage(err));
-                    grid.innerHTML = `
-                        <div class="col-span-full text-center py-20 text-red-500 bg-red-500/5 rounded-xl border border-red-500/10">
-                            <i class="fas fa-exclamation-triangle text-3xl mb-4"></i>
-                            <p class="font-bold">Unable to load courses right now.</p>
-                            <p class="text-xs text-gray-500 mt-1">Please check your internet connection and try again.</p>
-                        </div>
-                    `;
+                    console.warn("Warning loading public courses:", formatErrorMessage(err));
                 }
+                grid.innerHTML = `
+                    <div class="col-span-full text-center py-20 text-gray-400 bg-white/5 rounded-xl border border-white/10">
+                        <i class="fas fa-graduation-cap text-3xl mb-4 text-gray-500"></i>
+                        <p class="font-bold text-white">Unable to load courses right now.</p>
+                        <p class="text-xs text-gray-500 mt-1">Please check your internet connection and try again.</p>
+                    </div>
+                `;
             }
         }
 
@@ -2198,17 +2198,21 @@
                 setupReferencesFiltersEvents();
             } catch (err) {
                 if (!shouldSuppressFetchError(err)) {
-                    console.error("Error loading references:", formatErrorMessage(err));
-                    grid.innerHTML = `
-                        <div class="col-span-full text-center py-20 text-red-500 bg-red-500/5 rounded-xl border border-red-500/10">
-                            <i class="fas fa-exclamation-triangle text-3xl mb-4"></i>
-                            <p class="font-bold">Unable to load scientific references right now.</p>
-                            <p class="text-xs text-gray-500 mt-1">Please try again later.</p>
-                        </div>
-                    `;
+                    console.warn("Warning loading references:", formatErrorMessage(err));
                 }
+                grid.innerHTML = `
+                    <div class="col-span-full text-center py-20 text-gray-400 bg-white/5 rounded-xl border border-white/10">
+                        <i class="fas fa-book-open text-3xl mb-4 text-gray-500"></i>
+                        <p class="font-bold text-white">Unable to load scientific references right now.</p>
+                        <p class="text-xs text-gray-500 mt-1 mb-4">Please check your connection and try again.</p>
+                        <button type="button" onclick="window.reloadPublicReferences && window.reloadPublicReferences()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors">
+                            <i class="fas fa-sync-alt mr-1.5"></i>Retry
+                        </button>
+                    </div>
+                `;
             }
         }
+        window.reloadPublicReferences = loadPublicReferences;
 
         function setupReferencesFiltersEvents() {
             if (window.refsEventsBound) return;
