@@ -22,6 +22,10 @@ import {
     getEmailMergeTags,
     interpolateEmailTemplate,
     buildZdcBrandedEmailHtml,
+    normalizeWhatsAppPhone,
+    buildWhatsAppDirectUrl,
+    formatSubmissionForCopy,
+    formatMultipleSubmissionsForCopy,
     generateSubmissionUuid,
     formatSubmissionError
 } from './forms-core.js';
@@ -597,5 +601,96 @@ test('resolveSubmissionContact, interpolateEmailTemplate, and buildZdcBrandedEma
     assert.match(rendered.html, /1st Year/);
     assert.match(rendered.html, /Join Event Channel/);
 });
+
+test('normalizeWhatsAppPhone and buildWhatsAppDirectUrl handle local Egyptian, Arabic-Indic, and international numbers', () => {
+    assert.equal(normalizeWhatsAppPhone('01069087162'), '201069087162');
+    assert.equal(normalizeWhatsAppPhone('010-6908-7162'), '201069087162');
+    assert.equal(normalizeWhatsAppPhone('٠١٠٦٩٠٨٧١٦٢'), '201069087162');
+    assert.equal(normalizeWhatsAppPhone('+20 106 908 7162'), '201069087162');
+    assert.equal(normalizeWhatsAppPhone('+20 01069087162'), '201069087162');
+    assert.equal(normalizeWhatsAppPhone('00201120619243'), '201120619243');
+    assert.equal(normalizeWhatsAppPhone('1069087162'), '201069087162');
+    assert.equal(normalizeWhatsAppPhone('+966 55 123 4567', '20'), '966551234567');
+    assert.equal(normalizeWhatsAppPhone('0551234567', '966'), '966551234567');
+    assert.equal(normalizeWhatsAppPhone('12345'), '');
+    assert.equal(normalizeWhatsAppPhone('not a phone'), '');
+
+    assert.equal(buildWhatsAppDirectUrl('01069087162'), 'https://wa.me/201069087162');
+    const urlWithMsg = buildWhatsAppDirectUrl('01069087162', 'أهلاً Mohamed Afifi! تم تأكيد تسجيلك.');
+    assert.ok(urlWithMsg.startsWith('https://wa.me/201069087162?text='));
+    assert.equal(decodeURIComponent(urlWithMsg.split('?text=')[1]), 'أهلاً Mohamed Afifi! تم تأكيد تسجيلك.');
+    assert.equal(buildWhatsAppDirectUrl('bad', 'hi'), '');
+});
+
+test('formatSubmissionForCopy and formatMultipleSubmissionsForCopy format single and bulk responses cleanly', () => {
+    const form = {
+        title: 'Digital IC Design Orientation | ZDC',
+        schema_json: {
+            sections: [
+                {
+                    id: 's1',
+                    title: 'Registration',
+                    fields: [
+                        { id: 'q_name', type: 'short_text', label: 'Full Name' },
+                        { id: 'q_email', type: 'email', label: 'Email Address' },
+                        { id: 'q_phone', type: 'phone', label: 'Phone' },
+                        { id: 'q_uni', type: 'short_text', label: 'University' }
+                    ]
+                }
+            ]
+        }
+    };
+
+    const sub1 = {
+        id: '3c7c379b-96f7-45cf-95e8-317a5d7af0d5',
+        submitted_at: '2026-12-06T01:34:24.000Z',
+        respondent_name: 'Guest',
+        respondent_email: '',
+        respondent_role: 'guest',
+        review_status: 'pending',
+        review_notes: 'Needs follow-up',
+        answers_json: {
+            q_name: 'Mohamed Afifi Hassan',
+            q_email: 'mohamedafifi6464@gmail.com',
+            q_phone: '01069087162',
+            q_uni: 'Zagazig University'
+        }
+    };
+
+    const sub2 = {
+        id: 'sub-2',
+        submitted_at: '2026-12-06T02:10:00.000Z',
+        respondent_name: 'Guest',
+        respondent_email: '',
+        respondent_role: 'student',
+        review_status: 'accepted',
+        answers_json: {
+            q_name: 'Belal Hatem Arafat',
+            q_email: 'belal.hatem14@gmail.com',
+            q_phone: '01120619243',
+            q_uni: 'Zagazig University'
+        }
+    };
+
+    const contact1 = resolveSubmissionContact(form, sub1);
+    assert.equal(contact1.phone, '01069087162');
+    assert.equal(contact1.whatsappPhone, '201069087162');
+
+    const singleText = formatSubmissionForCopy(form, sub1);
+    assert.match(singleText, /Form: Digital IC Design Orientation \| ZDC/);
+    assert.match(singleText, /Respondent: Mohamed Afifi Hassan/);
+    assert.match(singleText, /Email: mohamedafifi6464@gmail\.com/);
+    assert.match(singleText, /Phone: 01069087162/);
+    assert.match(singleText, /University: Zagazig University/);
+    assert.match(singleText, /Reviewer Notes: Needs follow-up/);
+
+    const bulkText = formatMultipleSubmissionsForCopy(form, [sub1, sub2]);
+    assert.match(bulkText, /Selected Responses: 2/);
+    assert.match(bulkText, /#1\nRespondent: Mohamed Afifi Hassan/);
+    assert.match(bulkText, /#2\nRespondent: Belal Hatem Arafat/);
+    assert.match(bulkText, /========================================/);
+    assert.equal(formatMultipleSubmissionsForCopy(form, []), '');
+});
+
 
 

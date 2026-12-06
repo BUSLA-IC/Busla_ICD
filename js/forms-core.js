@@ -1204,16 +1204,19 @@ export function resolveSubmissionContact(form, submission = {}) {
 
     let phone = '';
     const phoneField =
-        fields.find((f) => f.type === 'phone' && fieldMapById[f.id]) ||
-        fields.find((f) => /(phone|mobile|whatsapp|تليفون|هاتف|موبايل|واتس)/i.test(String(f.label || '')) && fieldMapById[f.id]);
+        fields.find((f) => (f.type === 'phone' || f.type === 'tel') && fieldMapById[f.id]) ||
+        fields.find((f) => /(phone|mobile|whatsapp|tel\b|contact\s*number|رقم|تليفون|هاتف|موبايل|جوال|واتس)/i.test(String(f.label || '')) && fieldMapById[f.id]) ||
+        fields.find((f) => !['email', 'url', 'file', 'date', 'time', 'rating', 'linear_scale'].includes(f.type) && looksLikePhoneAnswer(fieldMapById[f.id]));
     if (phoneField) {
         phone = String(fieldMapById[phoneField.id]).trim();
     }
+    const whatsappPhone = normalizeWhatsAppPhone(phone);
 
     return {
         name,
         email,
         phone,
+        whatsappPhone,
         role: submission?.respondent_role || 'guest',
         status: submission?.review_status || 'pending',
         submittedAt: submission?.submitted_at || '',
@@ -1222,6 +1225,126 @@ export function resolveSubmissionContact(form, submission = {}) {
         fieldMapByLabel,
         fieldMapByLowerLabel
     };
+}
+
+function normalizeArabicNumerals(str = '') {
+    return String(str ?? '')
+        .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+        .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+}
+
+function looksLikePhoneAnswer(val = '') {
+    const raw = normalizeArabicNumerals(val).trim();
+    if (!raw || raw.length < 9 || raw.length > 22) return false;
+    if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}$/.test(raw)) return false; // ISO date
+    if (!/^[\s+()\-./\d]+$/.test(raw)) return false;
+    const digits = raw.replace(/\D/g, '');
+    return digits.length >= 10 && digits.length <= 15;
+}
+
+export function normalizeWhatsAppPhone(rawPhone = '', defaultCountryCode = '20') {
+    const converted = normalizeArabicNumerals(rawPhone).trim();
+    if (!converted) return '';
+    // Strip formatting characters, spaces, and directional markers
+    let cleaned = converted.replace(/[\s\-().\u200e\u200f\u202a-\u202e/]/g, '');
+    if (cleaned.startsWith('+')) {
+        cleaned = cleaned.slice(1);
+    } else if (cleaned.startsWith('00')) {
+        cleaned = cleaned.slice(2);
+    }
+    let digits = cleaned.replace(/\D/g, '');
+    if (!digits) return '';
+
+    const cc = String(defaultCountryCode || '20').replace(/\D/g, '') || '20';
+
+    // Handle common "+20 010..." typo -> "2010..."
+    if (cc && digits.startsWith(`${cc}0`) && digits.length >= cc.length + 9 && digits.length <= cc.length + 11) {
+        digits = cc + digits.slice(cc.length + 1);
+    } else if (digits.startsWith('0') && digits.length >= 9 && digits.length <= 12) {
+        digits = cc + digits.slice(1);
+    } else if (cc === '20' && digits.length === 10 && /^1[0125]\d{8}$/.test(digits)) {
+        digits = `20${digits}`;
+    }
+
+    if (digits.length < 8 || digits.length > 15) return '';
+    return digits;
+}
+
+export function buildWhatsAppDirectUrl(rawPhone = '', messageText = '', defaultCountryCode = '20') {
+    const digits = normalizeWhatsAppPhone(rawPhone, defaultCountryCode);
+    if (!digits) return '';
+    const msg = String(messageText ?? '').trim();
+    if (!msg) return `https://wa.me/${digits}`;
+    return `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
+}
+
+export function formatSubmissionForCopy(form, submission, options = {}) {
+    if (!submission) return '';
+    const includeFormHeader = options.includeFormHeader !== false;
+    const contact = resolveSubmissionContact(form, submission);
+    const fields = getAllFieldsFromSchema(form?.schema_json);
+
+    const lines = [];
+    if (includeFormHeader && form?.title) {
+        lines.push(`Form: ${form.title}`);
+    }
+    lines.push(`Respondent: ${contact.name || 'Guest'}`);
+    if (contact.email) lines.push(`Email: ${contact.email}`);
+    if (contact.phone) lines.push(`Phone: ${contact.phone}`);
+    lines.push(`Role: ${contact.role || 'guest'}`);
+    lines.push(`Status: ${String(contact.status || 'pending').toUpperCase()}`);
+    if (submission.submitted_at) {
+        const dt = new Date(submission.submitted_at);
+        const formatted = Number.isNaN(dt.getTime())
+            ? String(submission.submitted_at)
+            : dt.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+        lines.push(`Submitted: ${formatted}`);
+    }
+    if (submission.id) {
+        lines.push(`Submission ID: ${submission.id}`);
+    }
+
+    if (fields.length > 0) {
+        lines.push('----------------------------------------');
+        fields.forEach((f) => {
+            const rawVal = submission.answers_json?.[f.id];
+            const val = f.type === 'file' && rawVal && typeof rawVal === 'object'
+                ? (rawVal.url || rawVal.name || '—')
+                : formatAnswerDisplay(f, rawVal);
+            const label = f.label || f.id;
+            if (String(val).includes('\n')) {
+                lines.push(`${label}:\n  ${String(val).replace(/\n/g, '\n  ')}`);
+            } else {
+                lines.push(`${label}: ${val}`);
+            }
+        });
+    }
+
+    if (submission.review_notes && String(submission.review_notes).trim()) {
+        lines.push('----------------------------------------');
+        lines.push(`Reviewer Notes: ${String(submission.review_notes).trim()}`);
+    }
+
+    return lines.join('\n');
+}
+
+export function formatMultipleSubmissionsForCopy(form, submissions = [], options = {}) {
+    if (!Array.isArray(submissions) || submissions.length === 0) return '';
+    if (submissions.length === 1) {
+        return formatSubmissionForCopy(form, submissions[0], { ...options, includeFormHeader: true });
+    }
+    const header = [
+        `Form: ${form?.title || 'ZDC Form'}`,
+        `Selected Responses: ${submissions.length}`,
+        '========================================'
+    ].join('\n');
+
+    const blocks = submissions.map((sub, idx) => {
+        const body = formatSubmissionForCopy(form, sub, { ...options, includeFormHeader: false });
+        return `#${idx + 1}\n${body}`;
+    });
+
+    return `${header}\n\n${blocks.join('\n\n========================================\n\n')}`;
 }
 
 export function getAvailableExportColumns(form) {

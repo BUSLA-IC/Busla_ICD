@@ -28,8 +28,12 @@ import {
     getEmailMergeTags,
     interpolateEmailTemplate,
     buildZdcBrandedEmailHtml,
+    normalizeWhatsAppPhone,
+    buildWhatsAppDirectUrl,
+    formatSubmissionForCopy,
+    formatMultipleSubmissionsForCopy,
     formatAnswerDisplay
-} from '../../js/forms-core.js?v=2.10.1';
+} from '../../js/forms-core.js?v=2.10.2';
 import { mountFormRenderer } from '../../js/form-renderer.js?v=2.10.0';
 
 const state = {
@@ -62,6 +66,8 @@ const state = {
     inspectingSubmission: null,
     exportModal: null,
     emailModal: null,
+    whatsappModal: null,
+    whatsappSentIds: new Set(),
     chartInstances: [],
     respFilters: {
         search: '',
@@ -252,6 +258,58 @@ async function fetchFormSubmissions(formId) {
 }
 
 // ============================================================================
+// VIEWPORT MODAL PORTAL & EXTERNAL LINK HELPERS
+// ============================================================================
+function getOrCreateFormsModalPortal() {
+    let portal = document.getElementById('forms-mgmt-modal-portal');
+    if (!portal) {
+        portal = document.createElement('div');
+        portal.id = 'forms-mgmt-modal-portal';
+        document.body.appendChild(portal);
+    }
+    return portal;
+}
+
+function clearFormsModalPortal() {
+    const portal = document.getElementById('forms-mgmt-modal-portal');
+    if (portal) portal.innerHTML = '';
+    document.body.style.overflow = '';
+}
+
+function openExternalUrl(url) {
+    if (!url) return;
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+}
+
+let formsEscapeBound = false;
+function ensureFormsEscapeListener() {
+    if (formsEscapeBound) return;
+    formsEscapeBound = true;
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        if (state.whatsappModal?.open) {
+            state.whatsappModal = null;
+            render();
+        } else if (state.emailModal?.open && !state.emailModal.sending) {
+            state.emailModal = null;
+            render();
+        } else if (state.exportModal?.open) {
+            state.exportModal = null;
+            render();
+        } else if (state.inspectingSubmission) {
+            state.inspectingSubmission = null;
+            render();
+        }
+    });
+}
+
+// ============================================================================
 // MAIN RENDERER
 // ============================================================================
 function render() {
@@ -259,6 +317,11 @@ function render() {
     if (!root) return;
 
     destroyAnalyticsCharts();
+    ensureFormsEscapeListener();
+
+    if (state.view !== 'responses') {
+        clearFormsModalPortal();
+    }
 
     if (state.view === 'directory') {
         renderDirectory(root);
@@ -2246,6 +2309,8 @@ function renderResponsesHub(root) {
 
     const analytics = computeQuestionAnalytics(form, filtered);
     const shareUrl = getFormShareUrl(form.slug);
+    const pinnedWaCfg = getPinnedWhatsAppConfig(form.id);
+    const phoneReachableCount = filtered.filter((s) => resolveSubmissionContact(form, s).whatsappPhone).length;
 
     root.innerHTML = `
         <div class="space-y-3 sm:space-y-5">
@@ -2267,20 +2332,23 @@ function renderResponsesHub(root) {
                     </div>
                 </div>
 
-                <div class="grid grid-cols-5 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
-                    <button type="button" id="btn-open-email-studio" class="px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-[11px] sm:text-xs font-extrabold hover:bg-white whitespace-nowrap text-center" title="Send Personalized Email to Respondents">
+                <div class="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+                    <button type="button" id="btn-open-email-studio" class="px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-[11px] sm:text-xs font-extrabold hover:bg-white whitespace-nowrap text-center" title="Send Personalized Email to Respondents">
                         <i class="fas fa-paper-plane mr-1"></i>Email
                     </button>
-                    <button type="button" id="btn-resp-copy-link" class="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[11px] sm:text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap text-center">
+                    <button type="button" id="btn-open-whatsapp-studio" class="px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-[#16A34A]/15 border border-[#16A34A]/45 text-[#4ADE80] text-[11px] sm:text-xs font-extrabold hover:bg-[#16A34A]/25 whitespace-nowrap text-center inline-flex items-center justify-center gap-1" title="WhatsApp Direct Messaging & Pinned Templates (${phoneReachableCount} with phone)">
+                        <i class="fab fa-whatsapp text-xs"></i><span>WhatsApp</span>${pinnedWaCfg.pinned ? `<span class="w-1.5 h-1.5 rounded-full bg-[#4ADE80]" title="Pinned template active"></span>` : ''}
+                    </button>
+                    <button type="button" id="btn-resp-copy-link" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[11px] sm:text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap text-center">
                         <i class="fas fa-link mr-1"></i>Link
                     </button>
-                    <button type="button" id="btn-export-xlsx" class="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[11px] sm:text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap text-center" title="Export to Excel with Custom Columns">
+                    <button type="button" id="btn-export-xlsx" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[11px] sm:text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap text-center" title="Export to Excel with Custom Columns">
                         <i class="fas fa-file-excel mr-1 text-[#16A34A]"></i>Excel
                     </button>
-                    <button type="button" id="btn-export-csv" class="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[11px] sm:text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap text-center" title="Export to CSV with Custom Columns">
+                    <button type="button" id="btn-export-csv" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[11px] sm:text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap text-center" title="Export to CSV with Custom Columns">
                         <i class="fas fa-file-csv mr-1"></i>CSV
                     </button>
-                    <button type="button" id="btn-print-summary" class="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[11px] sm:text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap text-center">
+                    <button type="button" id="btn-print-summary" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[11px] sm:text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap text-center">
                         <i class="fas fa-print mr-1"></i>PDF
                     </button>
                 </div>
@@ -2327,6 +2395,12 @@ function renderResponsesHub(root) {
                     ${state.selectedSubmissionIds.size > 0 ? `
                         <div class="flex flex-wrap items-center gap-1.5 text-xs">
                             <span class="font-mono text-[#EFECE6] font-bold">${state.selectedSubmissionIds.size} selected</span>
+                            <button type="button" id="btn-bulk-copy-subs" class="px-2.5 py-1 rounded-lg bg-[#222222] border border-[#EFECE6]/30 text-[#EFECE6] font-bold hover:border-[#EFECE6]" title="Copy all selected responses data to clipboard">
+                                <i class="fas fa-copy mr-1"></i>Copy Selected (${state.selectedSubmissionIds.size})
+                            </button>
+                            <button type="button" id="btn-bulk-whatsapp-subs" class="px-2.5 py-1 rounded-lg bg-[#16A34A]/15 border border-[#16A34A]/45 text-[#4ADE80] font-bold hover:bg-[#16A34A]/25" title="Open WhatsApp Automation Studio for selected respondents">
+                                <i class="fab fa-whatsapp mr-1"></i>WhatsApp
+                            </button>
                             <button type="button" id="btn-bulk-email-subs" class="px-2.5 py-1 rounded-lg bg-[#EFECE6] text-[#0D0D0D] font-extrabold hover:bg-white">
                                 <i class="fas fa-paper-plane mr-1"></i>Email Selected
                             </button>
@@ -2378,11 +2452,24 @@ function renderResponsesHub(root) {
                 ? renderResponsesAnalytics(analytics)
                 : renderResponsesTable(form, fields, filtered)}
         </div>
-
-        ${state.inspectingSubmission ? renderSubmissionInspectorModal(form, fields, state.inspectingSubmission) : ''}
-        ${state.exportModal?.open ? renderExportConfigModal(form, filtered) : ''}
-        ${state.emailModal?.open ? renderEmailCampaignModal(form, filtered) : ''}
     `;
+
+    // Mount active modals in a direct child of document.body so fixed overlays
+    // ALWAYS center directly in the user's visible viewport regardless of page scroll.
+    const modalHtml = [
+        state.inspectingSubmission ? renderSubmissionInspectorModal(form, fields, state.inspectingSubmission) : '',
+        state.exportModal?.open ? renderExportConfigModal(form, filtered) : '',
+        state.emailModal?.open ? renderEmailCampaignModal(form, filtered) : '',
+        state.whatsappModal?.open ? renderWhatsAppStudioModal(form, filtered) : ''
+    ].filter(Boolean).join('');
+
+    if (modalHtml) {
+        const portal = getOrCreateFormsModalPortal();
+        portal.innerHTML = modalHtml;
+        document.body.style.overflow = 'hidden';
+    } else {
+        clearFormsModalPortal();
+    }
 
     bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl);
 }
@@ -2443,16 +2530,24 @@ function renderResponsesTable(form, fields, filtered) {
                             </div>
                         ` : ''}
 
-                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#2E2E2E]">
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#2E2E2E]">
                             <span class="text-[10px] font-mono tabular-nums text-[#8E8E8E]">
                                 ${new Date(sub.submitted_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}
                             </span>
                             <div class="flex items-center gap-1.5">
-                                <button type="button" data-email-single-sub="${sub.id}" class="px-2.5 py-1.5 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40" title="Email this respondent">
+                                <button type="button" data-copy-single-sub="${sub.id}" class="px-2.5 py-1.5 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40" aria-label="Copy response data for ${escapeHtml(contact.name)}" title="Copy response data">
+                                    <i class="fas fa-copy"></i>
+                                </button>
+                                ${contact.whatsappPhone ? `
+                                    <button type="button" data-wa-direct-sub="${sub.id}" class="px-2.5 py-1.5 rounded-xl bg-[#16A34A]/15 border border-[#16A34A]/45 text-xs font-bold text-[#4ADE80] hover:bg-[#16A34A]/25 inline-flex items-center gap-1" aria-label="Message ${escapeHtml(contact.name)} on WhatsApp" title="Direct WhatsApp (${escapeHtml(contact.phone)})">
+                                        <i class="fab fa-whatsapp"></i>${state.whatsappSentIds.has(sub.id) ? `<i class="fas fa-check text-[9px]"></i>` : ''}
+                                    </button>
+                                ` : ''}
+                                <button type="button" data-email-single-sub="${sub.id}" class="px-2.5 py-1.5 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40" aria-label="Email ${escapeHtml(contact.name)}" title="Email this respondent">
                                     <i class="fas fa-paper-plane"></i>
                                 </button>
                                 <button type="button" data-inspect-sub="${sub.id}" class="px-3 py-1.5 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40">
-                                    Inspect &amp; Review
+                                    Inspect
                                 </button>
                             </div>
                         </div>
@@ -2474,7 +2569,7 @@ function renderResponsesTable(form, fields, filtered) {
                             <th class="py-3 px-3">Submitted</th>
                             ${previewFields.map((f) => `<th class="py-3 px-3 max-w-[180px] truncate">${escapeHtml(f.label)}</th>`).join('')}
                             <th class="py-3 px-3">Status</th>
-                            <th class="py-3 px-3 text-right">Action</th>
+                            <th class="py-3 px-3 text-right sticky right-0 bg-[#0D0D0D] border-l border-[#2E2E2E]">Action</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#2E2E2E] text-xs">
@@ -2488,7 +2583,7 @@ function renderResponsesTable(form, fields, filtered) {
                                     : 'text-[#D97706]';
                             const statusIcon = st === 'accepted' ? 'fa-check-circle' : st === 'rejected' ? 'fa-times-circle' : 'fa-clock';
                             return `
-                                <tr class="hover:bg-[#222222]/50 transition-colors">
+                                <tr class="group hover:bg-[#222222]/50 transition-colors">
                                     <td class="py-3 px-3 text-center">
                                         <input type="checkbox" data-select-sub="${sub.id}" ${state.selectedSubmissionIds.has(sub.id) ? 'checked' : ''} class="w-4 h-4 accent-[#EFECE6]" aria-label="Select response ${sub.id}">
                                     </td>
@@ -2511,9 +2606,17 @@ function renderResponsesTable(form, fields, filtered) {
                                             <i class="fas ${statusIcon} text-[11px]"></i>${st}
                                         </span>
                                     </td>
-                                    <td class="py-3 px-3 text-right whitespace-nowrap">
+                                    <td class="py-3 px-3 text-right whitespace-nowrap sticky right-0 bg-[#161616] group-hover:bg-[#1E1E1E] border-l border-[#2E2E2E]">
                                         <div class="inline-flex items-center gap-1.5">
-                                            <button type="button" data-email-single-sub="${sub.id}" class="px-2.5 py-1.5 rounded-lg bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40" title="Send personalized email to ${escapeHtml(contact.name)}">
+                                            <button type="button" data-copy-single-sub="${sub.id}" class="px-2.5 py-1.5 rounded-lg bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40" aria-label="Copy response data for ${escapeHtml(contact.name)}" title="Copy response data">
+                                                <i class="fas fa-copy"></i>
+                                            </button>
+                                            ${contact.whatsappPhone ? `
+                                                <button type="button" data-wa-direct-sub="${sub.id}" class="px-2.5 py-1.5 rounded-lg bg-[#16A34A]/15 border border-[#16A34A]/45 text-xs font-bold text-[#4ADE80] hover:bg-[#16A34A]/25 inline-flex items-center gap-1" aria-label="WhatsApp ${escapeHtml(contact.name)}" title="Direct WhatsApp (${escapeHtml(contact.phone)})">
+                                                    <i class="fab fa-whatsapp"></i>${state.whatsappSentIds.has(sub.id) ? `<i class="fas fa-check text-[9px]"></i>` : ''}
+                                                </button>
+                                            ` : ''}
+                                            <button type="button" data-email-single-sub="${sub.id}" class="px-2.5 py-1.5 rounded-lg bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40" aria-label="Send email to ${escapeHtml(contact.name)}" title="Send personalized email to ${escapeHtml(contact.name)}">
                                                 <i class="fas fa-paper-plane"></i>
                                             </button>
                                             <button type="button" data-inspect-sub="${sub.id}" class="px-3 py-1.5 rounded-lg bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 whitespace-nowrap">
@@ -2573,40 +2676,86 @@ function renderResponsesAnalytics(analytics) {
 
 function renderSubmissionInspectorModal(form, fields, sub) {
     const contact = resolveSubmissionContact(form, sub);
+    const shortId = String(sub.id || '').slice(0, 8);
+    const st = sub.review_status || 'pending';
+    const statusCls = st === 'accepted'
+        ? 'bg-[#16A34A]/15 border-[#16A34A]/40 text-[#4ADE80]'
+        : st === 'rejected'
+            ? 'bg-[#DC2626]/15 border-[#DC2626]/40 text-[#F87171]'
+            : 'bg-[#D97706]/15 border-[#D97706]/40 text-[#FBBF24]';
+    const pinnedWa = getPinnedWhatsAppConfig(form.id);
+
     return `
-        <div id="submission-inspector-overlay" class="fixed inset-0 z-[800] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
-                <div class="p-5 border-b border-[#2E2E2E] flex items-center justify-between gap-3">
-                    <div class="min-w-0">
-                        <p class="text-[11px] font-mono text-[#8E8E8E]">Submission ID: ${escapeHtml(sub.id)}</p>
-                        <h3 class="text-lg font-bold text-[#EFECE6] truncate">${escapeHtml(contact.name || 'Guest Respondent')}</h3>
-                        <p class="text-xs text-[#8E8E8E]">${escapeHtml(contact.email || 'No email')} · ${escapeHtml(sub.respondent_role || 'guest')} · ${new Date(sub.submitted_at).toLocaleString('en-GB')}</p>
-                    </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <button type="button" id="btn-inspector-email-sub" class="px-3 py-1.5 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-xs font-extrabold hover:bg-white">
-                            <i class="fas fa-paper-plane mr-1"></i>Send Email
-                        </button>
-                        <button type="button" id="btn-print-single-sub" class="px-3 py-1.5 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40">
-                            <i class="fas fa-print mr-1"></i>Print / PDF
-                        </button>
-                        <button type="button" id="btn-close-inspector" class="w-8 h-8 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[#8E8E8E] hover:text-[#EFECE6] flex items-center justify-center" aria-label="Close inspector">
+        <div id="submission-inspector-overlay" role="dialog" aria-modal="true" aria-labelledby="inspector-respondent-title" class="fixed inset-0 w-screen h-[100dvh] z-[9999] bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl my-auto">
+                <!-- Clean Stacked Header (Mobile & Desktop Friendly) -->
+                <div class="p-4 sm:p-5 border-b border-[#2E2E2E] bg-[#121212] space-y-3 shrink-0">
+                    <!-- Row 1: Compact ID + Status + Close -->
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <button type="button" id="btn-copy-inspector-id" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-[#1E1E1E] border border-[#2E2E2E] text-[11px] font-mono text-[#A09D96] hover:text-[#EFECE6] hover:border-[#EFECE6]/40 transition-colors shrink-0" title="Click to copy full Submission ID: ${escapeHtml(sub.id)}">
+                                <i class="fas fa-hashtag text-[9px] text-[#8E8E8E]"></i>
+                                <span>${escapeHtml(shortId)}</span>
+                            </button>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-lg border text-[10px] font-bold uppercase tracking-wider shrink-0 ${statusCls}">
+                                ${escapeHtml(st)}
+                            </span>
+                        </div>
+                        <button type="button" id="btn-close-inspector" class="w-8 h-8 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[#8E8E8E] hover:text-[#EFECE6] hover:border-[#EFECE6]/40 flex items-center justify-center shrink-0" aria-label="Close inspector">
                             <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+
+                    <!-- Row 2: Full-Width Respondent Identity -->
+                    <div class="min-w-0 space-y-1">
+                        <h3 id="inspector-respondent-title" class="text-base sm:text-lg font-extrabold text-[#EFECE6] leading-snug break-words">
+                            ${escapeHtml(contact.name || 'Guest Respondent')}
+                        </h3>
+                        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#8E8E8E]">
+                            ${contact.email ? `<span class="inline-flex items-center gap-1 break-all"><i class="fas fa-envelope text-[10px] text-[#6E6B65]"></i>${escapeHtml(contact.email)}</span>` : ''}
+                            ${contact.phone ? `<span class="inline-flex items-center gap-1 font-mono text-[#EFECE6]/90"><i class="fas fa-phone text-[10px] text-[#4ADE80]"></i>${escapeHtml(contact.phone)}</span>` : ''}
+                            <span class="inline-flex items-center gap-1 capitalize"><i class="fas fa-user-tag text-[10px] text-[#6E6B65]"></i>${escapeHtml(sub.respondent_role || 'guest')}</span>
+                            <span class="inline-flex items-center gap-1 font-mono tabular-nums"><i class="far fa-clock text-[10px] text-[#6E6B65]"></i>${new Date(sub.submitted_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}</span>
+                        </div>
+                    </div>
+
+                    <!-- Row 3: Dedicated Wrapping Action Toolbar -->
+                    <div class="flex flex-wrap items-center gap-2 pt-2.5 border-t border-[#242424]">
+                        <button type="button" id="btn-inspector-copy-sub" class="px-3 py-1.5 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 inline-flex items-center gap-1.5">
+                            <i class="fas fa-copy text-[11px]"></i>Copy Data
+                        </button>
+                        ${contact.whatsappPhone ? `
+                            <div class="inline-flex items-center rounded-xl overflow-hidden border border-[#16A34A]/45 bg-[#16A34A]/15">
+                                <button type="button" id="btn-inspector-wa-sub" class="px-3 py-1.5 text-xs font-extrabold text-[#4ADE80] hover:bg-[#16A34A]/25 inline-flex items-center gap-1.5" title="${pinnedWa.pinned ? 'Send pinned WhatsApp template directly' : 'Open direct WhatsApp chat'}">
+                                    <i class="fab fa-whatsapp text-sm"></i><span>WhatsApp</span>
+                                </button>
+                                <button type="button" id="btn-inspector-wa-studio" class="px-2 py-1.5 border-l border-[#16A34A]/35 text-[#4ADE80]/90 hover:bg-[#16A34A]/25 text-xs" aria-label="Customize WhatsApp message template" title="Customize & pin WhatsApp message">
+                                    <i class="fas fa-sliders-h text-[10px]"></i>
+                                </button>
+                            </div>
+                        ` : ''}
+                        <button type="button" id="btn-inspector-email-sub" class="px-3 py-1.5 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-xs font-extrabold hover:bg-white inline-flex items-center gap-1.5">
+                            <i class="fas fa-paper-plane text-[11px]"></i>Send Email
+                        </button>
+                        <button type="button" id="btn-print-single-sub" class="px-3 py-1.5 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40 inline-flex items-center gap-1.5">
+                            <i class="fas fa-print text-[11px]"></i>Print / PDF
                         </button>
                     </div>
                 </div>
 
-                <div class="flex-1 overflow-y-auto p-5 space-y-4 custom-scroll">
-                    <div class="space-y-3">
+                <!-- Scrollable Answers & Review Decision Body -->
+                <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 custom-scroll">
+                    <div class="space-y-2.5 sm:space-y-3">
                         ${fields.map((f) => {
                             const val = sub.answers_json?.[f.id];
                             return `
                                 <div class="p-3.5 rounded-xl bg-[#0D0D0D] border border-[#2E2E2E] space-y-1">
                                     <p class="text-[11px] font-bold text-[#8E8E8E]">${escapeHtml(f.label)}</p>
                                     ${f.type === 'file' && val && val.url ? `
-                                        <a href="${escapeHtml(val.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-xs font-bold text-[#EFECE6] underline hover:text-white">
+                                        <a href="${escapeHtml(val.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-xs font-bold text-[#EFECE6] underline hover:text-white break-all">
                                             <i class="fas fa-download"></i>${escapeHtml(val.name || 'Download Attachment')}
                                         </a>
-                                    ` : `<p class="text-sm text-[#EFECE6] whitespace-pre-wrap">${escapeHtml(formatAnswerDisplay(f, val))}</p>`}
+                                    ` : `<p class="text-sm text-[#EFECE6] whitespace-pre-wrap break-words">${escapeHtml(formatAnswerDisplay(f, val))}</p>`}
                                 </div>
                             `;
                         }).join('')}
@@ -2637,7 +2786,8 @@ function renderSubmissionInspectorModal(form, fields, sub) {
                     </div>
                 </div>
 
-                <div class="p-4 border-t border-[#2E2E2E] flex items-center justify-end gap-3">
+                <!-- Sticky Footer -->
+                <div class="p-3.5 sm:p-4 border-t border-[#2E2E2E] bg-[#121212] flex items-center justify-end gap-2.5 shrink-0">
                     <button type="button" id="btn-cancel-inspector" class="px-4 py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6]">Close</button>
                     <button type="button" id="btn-save-review" class="px-5 py-2 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-xs font-extrabold hover:bg-white">Save Decision</button>
                 </div>
@@ -2717,8 +2867,8 @@ function renderExportConfigModal(form, filtered) {
     const questionColsCount = allColumns.filter((c) => c.category === 'question').length;
 
     return `
-        <div id="export-config-overlay" class="fixed inset-0 z-[850] bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
-            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+        <div id="export-config-overlay" role="dialog" aria-modal="true" class="fixed inset-0 w-screen h-[100dvh] z-[9999] bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl my-auto">
                 <!-- Header -->
                 <div class="p-4 sm:p-5 border-b border-[#2E2E2E] flex items-center justify-between gap-3 bg-[#121212]">
                     <div>
@@ -3089,8 +3239,8 @@ function renderEmailCampaignModal(form, filtered) {
     const rejectedCount = state.submissions.filter((s) => s.review_status === 'rejected').length;
 
     return `
-        <div id="email-studio-overlay" class="fixed inset-0 z-[860] bg-black/88 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
-            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl w-full max-w-6xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+        <div id="email-studio-overlay" role="dialog" aria-modal="true" class="fixed inset-0 w-screen h-[100dvh] z-[9999] bg-black/88 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl w-full max-w-6xl max-h-[94dvh] flex flex-col overflow-hidden shadow-2xl my-auto">
                 <!-- Header -->
                 <div class="p-3.5 sm:p-5 border-b border-[#2E2E2E] bg-[#121212] flex items-center justify-between gap-3">
                     <div class="min-w-0">
@@ -3652,6 +3802,431 @@ function downloadPersonalizedHtmlPack(form, filtered) {
     notify(`Downloaded ${rows.length} personalized HTML emails`, 'success');
 }
 
+// ============================================================================
+// WHATSAPP DIRECT MESSAGING & PINNED TEMPLATE AUTOMATION STUDIO
+// ============================================================================
+
+function getWhatsAppStorageKey(formId) {
+    return `zdc_forms_wa_template_${formId || 'default'}`;
+}
+
+function getPinnedWhatsAppConfig(formId) {
+    const fallback = {
+        pinned: false,
+        message: '',
+        countryCode: '20'
+    };
+    try {
+        const raw = localStorage.getItem(getWhatsAppStorageKey(formId));
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        return {
+            pinned: Boolean(parsed?.pinned && String(parsed?.message || '').trim()),
+            message: String(parsed?.message || ''),
+            countryCode: String(parsed?.countryCode || '20').replace(/\D/g, '') || '20'
+        };
+    } catch {
+        return fallback;
+    }
+}
+
+function savePinnedWhatsAppConfig(formId, config) {
+    try {
+        localStorage.setItem(
+            getWhatsAppStorageKey(formId),
+            JSON.stringify({
+                pinned: Boolean(config?.pinned),
+                message: String(config?.message || ''),
+                countryCode: String(config?.countryCode || '20').replace(/\D/g, '') || '20'
+            })
+        );
+    } catch {
+        // Ignore storage write errors
+    }
+}
+
+function getDefaultWhatsAppPresets(form) {
+    const title = form?.title || 'ZDC Form';
+    return {
+        arabic_welcome: {
+            label: 'أهلاً وتأكيد (عربي)',
+            message: `أهلاً بك يا {{name}} 👋\n\nتم استلام تسجيلك بنجاح في *${title}*.\n\nبياناتك المسجلة:\n• الإيميل: {{email}}\n• رقم الهاتف: {{phone}}\n\nنتشرف بوجودك معنا في Zagazig Digital Community (ZDC) 🚀`
+        },
+        confirmation: {
+            label: 'Confirmation',
+            message: `Hello {{name}} 👋\n\nThank you for registering for *{{form_title}}*.\nYour submission has been received and is currently *{{status}}*.\n\nWe will keep you updated with the next steps shortly.\n— Zagazig Digital Community (ZDC)`
+        },
+        accepted: {
+            label: 'Accepted',
+            message: `Congratulations {{name}}! 🎉\n\nYour registration for *{{form_title}}* has been *ACCEPTED*.\nPlease reply to confirm your attendance.\n\n— ZDC Team`
+        },
+        reminder: {
+            label: 'Reminder',
+            message: `Hi {{name}}! ⏰\n\nQuick reminder regarding *{{form_title}}*.\nWe look forward to seeing you soon!\n\n— Zagazig Digital Community (ZDC)`
+        }
+    };
+}
+
+function launchDirectWhatsAppForSubmission(form, sub, overrideMessage = null, overrideCountryCode = null) {
+    const pinnedCfg = getPinnedWhatsAppConfig(form?.id);
+    const countryCode = overrideCountryCode || pinnedCfg.countryCode || '20';
+    const contact = resolveSubmissionContact(form, sub);
+    const normalizedPhone = normalizeWhatsAppPhone(contact.phone, countryCode);
+
+    if (!normalizedPhone) {
+        notify(`No valid phone number found for ${contact.name || 'this respondent'}.`, 'error');
+        return false;
+    }
+
+    let rawTemplate = '';
+    if (overrideMessage !== null) {
+        rawTemplate = String(overrideMessage);
+    } else if (pinnedCfg.pinned && pinnedCfg.message.trim()) {
+        rawTemplate = pinnedCfg.message;
+    }
+
+    const personalizedMsg = rawTemplate.trim()
+        ? interpolateEmailTemplate(rawTemplate, form, sub)
+        : '';
+
+    const waUrl = buildWhatsAppDirectUrl(normalizedPhone, personalizedMsg, countryCode);
+    if (!waUrl) {
+        notify('Could not build WhatsApp link for this phone number.', 'error');
+        return false;
+    }
+
+    state.whatsappSentIds.add(sub.id);
+    openExternalUrl(waUrl);
+
+    if (personalizedMsg) {
+        notify(`Opened WhatsApp for ${contact.name} with personalized message`, 'success');
+    } else {
+        notify(`Opened WhatsApp chat for ${contact.name} (Pin a template in WhatsApp Studio for auto-filled messages)`, 'success');
+    }
+    return true;
+}
+
+function openWhatsAppStudioModal(form, options = {}) {
+    const pinnedCfg = getPinnedWhatsAppConfig(form?.id);
+    const presets = getDefaultWhatsAppPresets(form);
+    const initialMsg = pinnedCfg.message.trim() || presets.arabic_welcome.message;
+    const singleSubId = options.singleSubId || null;
+
+    let targetMode = options.targetMode || 'filtered';
+    if (singleSubId) targetMode = 'single';
+    else if (!options.targetMode && state.selectedSubmissionIds.size > 0) targetMode = 'selected';
+
+    state.whatsappModal = {
+        open: true,
+        targetMode,
+        singleSubId,
+        previewSubId: singleSubId || null,
+        message: initialMsg,
+        countryCode: pinnedCfg.countryCode || '20',
+        pinned: pinnedCfg.pinned,
+        presetKey: pinnedCfg.message.trim() ? 'custom' : 'arabic_welcome'
+    };
+    render();
+}
+
+function getWhatsAppTargetSubmissions(form, filtered) {
+    const wm = state.whatsappModal;
+    if (!wm) return [];
+    const cc = wm.countryCode || '20';
+
+    let base = [];
+    if (wm.targetMode === 'single' && wm.singleSubId) {
+        const found = state.submissions.find((s) => s.id === wm.singleSubId);
+        if (found) base = [found];
+    } else if (wm.targetMode === 'selected') {
+        base = state.submissions.filter((s) => state.selectedSubmissionIds.has(s.id));
+    } else if (wm.targetMode === 'pending') {
+        base = filtered.filter((s) => (s.review_status || 'pending') === 'pending');
+    } else if (wm.targetMode === 'accepted') {
+        base = filtered.filter((s) => s.review_status === 'accepted');
+    } else if (wm.targetMode === 'rejected') {
+        base = filtered.filter((s) => s.review_status === 'rejected');
+    } else {
+        base = filtered;
+    }
+
+    return base.map((sub) => {
+        const contact = resolveSubmissionContact(form, sub);
+        const waDigits = normalizeWhatsAppPhone(contact.phone, cc);
+        return {
+            sub,
+            contact,
+            waDigits,
+            hasPhone: Boolean(waDigits),
+            isSent: state.whatsappSentIds.has(sub.id)
+        };
+    });
+}
+
+function renderWhatsAppStudioModal(form, filtered) {
+    const wm = state.whatsappModal;
+    if (!wm?.open) return '';
+
+    const mergeTags = getEmailMergeTags(form);
+    const systemTags = mergeTags.filter((t) => t.category === 'system');
+    const questionTags = mergeTags.filter((t) => t.category === 'question');
+    const presets = getDefaultWhatsAppPresets(form);
+
+    const allTargetEntries = getWhatsAppTargetSubmissions(form, filtered);
+    const reachable = allTargetEntries.filter((e) => e.hasPhone);
+    const missingPhoneCount = allTargetEntries.length - reachable.length;
+    const sentCount = reachable.filter((e) => e.isSent).length;
+    const nextUnsent = reachable.find((e) => !e.isSent) || null;
+
+    const previewEntry =
+        reachable.find((e) => e.sub.id === wm.previewSubId) ||
+        reachable[0] ||
+        allTargetEntries[0] ||
+        null;
+
+    const previewSub = previewEntry?.sub || {
+        id: 'sample_wa',
+        submitted_at: new Date().toISOString(),
+        respondent_name: 'Mohamed Afifi Hassan',
+        respondent_email: 'mohamedafifi6464@gmail.com',
+        review_status: 'accepted',
+        answers_json: {}
+    };
+    const previewContact = previewEntry?.contact || resolveSubmissionContact(form, previewSub);
+    const previewPhoneDigits = previewEntry?.waDigits || normalizeWhatsAppPhone(previewContact.phone || '01069087162', wm.countryCode);
+    const resolvedPreviewMsg = interpolateEmailTemplate(wm.message, form, previewSub);
+
+    const targetModes = [
+        { id: 'filtered', label: `Filtered (${filtered.length})` },
+        { id: 'selected', label: `Selected (${state.selectedSubmissionIds.size})`, disabled: state.selectedSubmissionIds.size === 0 },
+        { id: 'pending', label: 'Pending' },
+        { id: 'accepted', label: 'Accepted' },
+        { id: 'rejected', label: 'Rejected' }
+    ];
+    if (wm.singleSubId) {
+        targetModes.unshift({ id: 'single', label: 'Single Respondent' });
+    }
+
+    return `
+        <div id="whatsapp-studio-overlay" role="dialog" aria-modal="true" aria-labelledby="wa-studio-title" class="fixed inset-0 w-screen h-[100dvh] z-[9999] bg-black/88 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
+            <div class="bg-[#161616] border border-[#2E2E2E] rounded-2xl w-full max-w-5xl max-h-[93dvh] flex flex-col overflow-hidden shadow-2xl my-auto">
+                <!-- Header -->
+                <div class="p-4 sm:p-5 border-b border-[#2E2E2E] bg-[#121212] flex items-start justify-between gap-3 shrink-0">
+                    <div class="min-w-0 space-y-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#16A34A]/15 border border-[#16A34A]/40 text-[10px] font-mono font-bold uppercase tracking-wider text-[#4ADE80]">
+                                <i class="fab fa-whatsapp"></i>WhatsApp Automation Studio
+                            </span>
+                            <span class="text-xs font-mono text-[#EFECE6] font-bold">
+                                ${reachable.length} reachable${missingPhoneCount > 0 ? ` · ${missingPhoneCount} no phone` : ''}
+                            </span>
+                            ${wm.pinned ? `
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EFECE6]/10 border border-[#EFECE6]/30 text-[10px] font-bold text-[#EFECE6]">
+                                    <i class="fas fa-thumbtack text-[9px] text-[#4ADE80]"></i>Template Pinned
+                                </span>
+                            ` : ''}
+                        </div>
+                        <h3 id="wa-studio-title" class="text-sm sm:text-lg font-extrabold text-[#EFECE6] truncate">
+                            Direct Personalized WhatsApp — ${escapeHtml(form.title)}
+                        </h3>
+                    </div>
+                    <button type="button" id="btn-close-wa-studio" class="w-8 h-8 rounded-xl bg-[#222222] border border-[#2E2E2E] text-[#8E8E8E] hover:text-[#EFECE6] flex items-center justify-center shrink-0" aria-label="Close WhatsApp studio">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+
+                <!-- 2-Column Responsive Body -->
+                <div class="flex-1 overflow-y-auto p-4 sm:p-5 custom-scroll">
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+                        <!-- Left Column: Template Builder, Merge Tags, Pinning -->
+                        <div class="lg:col-span-7 space-y-4">
+                            <!-- Target Scope & Country Code -->
+                            <div class="p-3.5 rounded-xl bg-[#0D0D0D] border border-[#2E2E2E] space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-[#8E8E8E]">1. Target Respondents</span>
+                                    <div class="flex items-center gap-1.5">
+                                        <label for="wa-studio-cc" class="text-[11px] text-[#8E8E8E]">Default Country Code:</label>
+                                        <div class="relative flex items-center">
+                                            <span class="absolute left-2 text-xs font-mono text-[#8E8E8E]">+</span>
+                                            <input id="wa-studio-cc" type="text" value="${escapeHtml(wm.countryCode)}" maxlength="4" class="w-16 bg-[#161616] border border-[#2E2E2E] rounded-lg pl-5 pr-2 py-1 text-xs font-mono text-[#EFECE6] outline-none focus:border-[#4ADE80]">
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap gap-1.5">
+                                    ${targetModes.map((m) => `
+                                        <button type="button" data-wa-target="${m.id}" ${m.disabled ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors disabled:opacity-35 ${wm.targetMode === m.id ? 'bg-[#EFECE6] text-[#0D0D0D] border-[#EFECE6]' : 'bg-[#161616] text-[#EFECE6] border-[#2E2E2E] hover:border-[#EFECE6]/40'}">
+                                            ${escapeHtml(m.label)}
+                                        </button>
+                                    `).join('')}
+                                </div>
+                            </div>
+
+                            <!-- Quick Presets -->
+                            <div class="p-3.5 rounded-xl bg-[#0D0D0D] border border-[#2E2E2E] space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-[#8E8E8E]">2. Quick Presets</span>
+                                    <span class="text-[10px] text-[#6E6B65]">Auto-personalizes per user</span>
+                                </div>
+                                <div class="flex flex-wrap gap-1.5">
+                                    ${Object.entries(presets).map(([key, p]) => `
+                                        <button type="button" data-wa-preset="${key}" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors ${wm.presetKey === key ? 'bg-[#16A34A]/20 border-[#16A34A]/60 text-[#4ADE80]' : 'bg-[#161616] border-[#2E2E2E] text-[#EFECE6] hover:border-[#EFECE6]/40'}">
+                                            ${escapeHtml(p.label)}
+                                        </button>
+                                    `).join('')}
+                                </div>
+                            </div>
+
+                            <!-- Dynamic Parameters & Message Composer -->
+                            <div class="p-3.5 rounded-xl bg-[#0D0D0D] border border-[#2E2E2E] space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <label for="wa-studio-message" class="text-[11px] font-bold uppercase tracking-wider text-[#8E8E8E]">3. Personalized Message Template</label>
+                                    <span class="text-[10px] text-[#6E6B65]">Click any parameter to insert</span>
+                                </div>
+
+                                <!-- Parameter Chips -->
+                                <div class="flex flex-wrap gap-1.5">
+                                    ${systemTags.map((t) => `
+                                        <button type="button" data-wa-insert-tag="${escapeHtml(t.tag)}" class="px-2 py-1 rounded-lg bg-[#161616] border border-[#2E2E2E] hover:border-[#4ADE80]/60 text-[11px] font-mono text-[#EFECE6] transition-colors" title="Insert ${escapeHtml(t.label)}">
+                                            ${escapeHtml(t.tag)}
+                                        </button>
+                                    `).join('')}
+                                    ${questionTags.map((t) => `
+                                        <button type="button" data-wa-insert-tag="${escapeHtml(t.tag)}" class="px-2 py-1 rounded-lg bg-[#16A34A]/10 border border-[#16A34A]/35 hover:border-[#4ADE80] text-[11px] font-mono text-[#4ADE80] transition-colors" title="Insert answer for ${escapeHtml(t.label)}">
+                                            ${escapeHtml(t.tag)}
+                                        </button>
+                                    `).join('')}
+                                </div>
+
+                                <textarea id="wa-studio-message" rows="6" dir="auto" placeholder="Write your WhatsApp message... Use {{name}}, {{phone}}, {{University}}, etc." class="w-full bg-[#161616] border border-[#2E2E2E] rounded-xl p-3 text-xs sm:text-sm text-[#EFECE6] leading-relaxed outline-none focus:border-[#4ADE80] resize-y">${escapeHtml(wm.message)}</textarea>
+
+                                <!-- Pin Template Bar -->
+                                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#222222]">
+                                    <p class="text-[11px] text-[#8E8E8E] max-w-md">
+                                        <i class="fas fa-thumbtack text-[#4ADE80] mr-1"></i>
+                                        ${wm.pinned
+                                            ? 'Pinned! Clicking any green WhatsApp button in this form automatically fills this personalized message.'
+                                            : 'Pin this message so every 1-click WhatsApp button in this form opens with this personalized text.'}
+                                    </p>
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        ${wm.pinned ? `
+                                            <button type="button" id="btn-wa-unpin-template" class="px-3 py-1.5 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#8E8E8E] hover:text-[#EFECE6]">
+                                                Unpin
+                                            </button>
+                                        ` : ''}
+                                        <button type="button" id="btn-wa-pin-template" class="px-3.5 py-1.5 rounded-xl bg-[#EFECE6] text-[#0D0D0D] text-xs font-extrabold hover:bg-white inline-flex items-center gap-1.5">
+                                            <i class="fas fa-thumbtack text-[11px]"></i>${wm.pinned ? 'Update Pinned' : 'Save & Pin Template'}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right Column: Live WhatsApp Preview + Rapid-Send Queue -->
+                        <div class="lg:col-span-5 space-y-4">
+                            <!-- Live Preview Card -->
+                            <div class="p-3.5 rounded-xl bg-[#0D0D0D] border border-[#2E2E2E] space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-[#8E8E8E]">Live Chat Preview</span>
+                                    ${reachable.length > 0 ? `
+                                        <select id="wa-preview-recipient-select" class="max-w-[190px] bg-[#161616] border border-[#2E2E2E] rounded-lg px-2 py-1 text-[11px] text-[#EFECE6] truncate">
+                                            ${reachable.map((e) => `<option value="${escapeHtml(e.sub.id)}" ${previewEntry?.sub?.id === e.sub.id ? 'selected' : ''}>${escapeHtml(e.contact.name)} (${escapeHtml(e.contact.phone)})</option>`).join('')}
+                                        </select>
+                                    ` : ''}
+                                </div>
+
+                                <!-- WhatsApp Chat Bubble Simulation -->
+                                <div class="rounded-xl bg-[#0B141A] border border-[#1F2C33] p-3 space-y-2">
+                                    <div class="flex items-center justify-between gap-2 pb-2 border-b border-[#1F2C33]">
+                                        <div class="min-w-0">
+                                            <p id="wa-preview-name" class="text-xs font-bold text-[#EFECE6] truncate">${escapeHtml(previewContact.name || 'Respondent')}</p>
+                                            <p id="wa-preview-phone" class="text-[10px] font-mono text-[#8696A0]">${previewPhoneDigits ? `+${escapeHtml(previewPhoneDigits)}` : 'No valid phone detected'}</p>
+                                        </div>
+                                        <i class="fab fa-whatsapp text-[#25D366] text-base"></i>
+                                    </div>
+                                    <div class="flex justify-end">
+                                        <div id="wa-live-preview-bubble" dir="auto" class="max-w-[95%] rounded-xl rounded-tr-none bg-[#005C4B] text-[#E9EDEF] px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap break-words shadow-sm">${escapeHtml(resolvedPreviewMsg || '(Empty message — opens chat directly)')}</div>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center gap-2">
+                                    <button type="button" id="btn-wa-copy-preview" class="flex-1 px-3 py-1.5 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6] hover:border-[#EFECE6]/40">
+                                        <i class="fas fa-copy mr-1"></i>Copy Text
+                                    </button>
+                                    <button type="button" id="btn-wa-open-preview" ${!previewEntry?.hasPhone ? 'disabled' : ''} class="flex-1 px-3 py-1.5 rounded-xl bg-[#16A34A] text-white text-xs font-extrabold hover:bg-[#15803D] disabled:opacity-40 inline-flex items-center justify-center gap-1.5">
+                                        <i class="fab fa-whatsapp text-sm"></i>Open Chat
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Rapid-Send Queue -->
+                            <div class="p-3.5 rounded-xl bg-[#0D0D0D] border border-[#2E2E2E] space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-[#8E8E8E]">Rapid-Send Queue</span>
+                                    <span class="text-[11px] font-mono text-[#4ADE80] font-bold">${sentCount}/${reachable.length} opened</span>
+                                </div>
+
+                                ${reachable.length === 0 ? `
+                                    <div class="p-4 rounded-xl bg-[#161616] border border-[#2E2E2E] text-center space-y-1">
+                                        <i class="fas fa-phone-slash text-[#5A5A5A] text-lg"></i>
+                                        <p class="text-xs font-bold text-[#EFECE6]">No Phone Numbers Found</p>
+                                        <p class="text-[11px] text-[#8E8E8E]">Add a Phone field to this form or adjust your audience filter.</p>
+                                    </div>
+                                ` : `
+                                    <div class="space-y-1.5 max-h-56 overflow-y-auto custom-scroll pr-1">
+                                        ${reachable.map((entry) => `
+                                            <div class="p-2.5 rounded-xl bg-[#161616] border ${entry.isSent ? 'border-[#16A34A]/40' : 'border-[#2E2E2E]'} flex items-center justify-between gap-2">
+                                                <button type="button" data-wa-preview-pick="${entry.sub.id}" class="min-w-0 flex-1 text-left">
+                                                    <p class="text-xs font-bold text-[#EFECE6] truncate">${escapeHtml(entry.contact.name)}</p>
+                                                    <p class="text-[10px] font-mono text-[#8E8E8E] truncate">+${escapeHtml(entry.waDigits)}</p>
+                                                </button>
+                                                <button type="button" data-wa-queue-send="${entry.sub.id}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold shrink-0 inline-flex items-center gap-1 transition-colors ${entry.isSent ? 'bg-[#16A34A]/15 border border-[#16A34A]/45 text-[#4ADE80]' : 'bg-[#16A34A] text-white hover:bg-[#15803D]'}">
+                                                    <i class="fab fa-whatsapp"></i>${entry.isSent ? 'Sent ✓' : 'Send'}
+                                                </button>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                `}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sticky Footer -->
+                <div class="p-3.5 sm:p-4 border-t border-[#2E2E2E] bg-[#121212] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+                    <div class="text-[11px] text-[#8E8E8E] font-mono">
+                        ${nextUnsent ? `Next up: <span class="text-[#EFECE6] font-bold">${escapeHtml(nextUnsent.contact.name)}</span>` : reachable.length > 0 ? 'All recipients in queue have been opened!' : '0 reachable phone numbers'}
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="btn-cancel-wa-studio" class="px-4 py-2 rounded-xl bg-[#222222] border border-[#2E2E2E] text-xs font-bold text-[#EFECE6]">Close</button>
+                        <button type="button" id="btn-wa-send-next" ${!nextUnsent ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-[#16A34A] text-white text-xs font-extrabold hover:bg-[#15803D] disabled:opacity-40 inline-flex items-center gap-1.5">
+                            <i class="fab fa-whatsapp text-sm"></i>Send Next Unsent
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function refreshWhatsAppLivePreviewOnly(portal, form, filtered) {
+    const wm = state.whatsappModal;
+    if (!wm?.open) return;
+    const allEntries = getWhatsAppTargetSubmissions(form, filtered);
+    const reachable = allEntries.filter((e) => e.hasPhone);
+    const previewEntry = reachable.find((e) => e.sub.id === wm.previewSubId) || reachable[0] || allEntries[0] || null;
+    const previewSub = previewEntry?.sub || {
+        id: 'sample_wa',
+        submitted_at: new Date().toISOString(),
+        respondent_name: 'Mohamed Afifi Hassan',
+        respondent_email: 'mohamedafifi6464@gmail.com',
+        review_status: 'accepted',
+        answers_json: {}
+    };
+    const resolved = interpolateEmailTemplate(wm.message, form, previewSub);
+    const bubble = portal.querySelector('#wa-live-preview-bubble');
+    if (bubble) bubble.textContent = resolved || '(Empty message — opens chat directly)';
+}
+
 function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) {
     root.querySelector('#btn-resp-back')?.addEventListener('click', () => {
         state.view = 'directory';
@@ -3764,6 +4339,45 @@ function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) 
         await fetchFormSubmissions(form.id);
     });
 
+    // Copy single response or multiple selected responses
+    root.querySelector('#btn-bulk-copy-subs')?.addEventListener('click', () => {
+        const selectedSubs = filtered.filter((s) => state.selectedSubmissionIds.has(s.id));
+        const fallbackSubs = selectedSubs.length
+            ? selectedSubs
+            : state.submissions.filter((s) => state.selectedSubmissionIds.has(s.id));
+        if (!fallbackSubs.length) return;
+        const formatted = formatMultipleSubmissionsForCopy(form, fallbackSubs);
+        copyText(formatted, `Copied ${fallbackSubs.length} selected response${fallbackSubs.length === 1 ? '' : 's'} to clipboard`);
+    });
+
+    root.querySelectorAll('[data-copy-single-sub]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const sub = state.submissions.find((s) => s.id === btn.getAttribute('data-copy-single-sub'));
+            if (!sub) return;
+            const contact = resolveSubmissionContact(form, sub);
+            copyText(formatSubmissionForCopy(form, sub), `Copied response data for ${contact.name || 'respondent'}`);
+        });
+    });
+
+    // Direct WhatsApp send & WhatsApp Automation Studio triggers
+    root.querySelector('#btn-open-whatsapp-studio')?.addEventListener('click', () => {
+        openWhatsAppStudioModal(form, {
+            targetMode: state.selectedSubmissionIds.size > 0 ? 'selected' : 'filtered'
+        });
+    });
+    root.querySelector('#btn-bulk-whatsapp-subs')?.addEventListener('click', () => {
+        openWhatsAppStudioModal(form, { targetMode: 'selected' });
+    });
+    root.querySelectorAll('[data-wa-direct-sub]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const sub = state.submissions.find((s) => s.id === btn.getAttribute('data-wa-direct-sub'));
+            if (!sub) return;
+            if (launchDirectWhatsAppForSubmission(form, sub)) {
+                render();
+            }
+        });
+    });
+
     // Open Custom Column Export Modal for Excel & CSV
     root.querySelector('#btn-export-xlsx')?.addEventListener('click', () => {
         openExportConfigModal(form, 'xlsx');
@@ -3776,7 +4390,7 @@ function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) 
         triggerPrintReport(form, fields, filtered, null);
     });
 
-    // Open Email Studio Modal (Top bar, Bulk bar, Single row, or Inspector)
+    // Open Email Studio Modal (Top bar, Bulk bar, Single row)
     root.querySelector('#btn-open-email-studio')?.addEventListener('click', () => {
         openEmailCampaignModal(form, {
             targetMode: state.selectedSubmissionIds.size > 0 ? 'selected' : 'filtered'
@@ -3794,30 +4408,36 @@ function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) 
         });
     });
 
-    // Bind Export Config Modal Events
+    // Modal portal container (direct child of document.body)
+    const portal = getOrCreateFormsModalPortal();
+
+    // Bind Export Config Modal Events (inside portal)
     if (state.exportModal?.open) {
         const closeExportModal = () => {
             state.exportModal = null;
             render();
         };
-        root.querySelector('#btn-close-export-modal')?.addEventListener('click', closeExportModal);
-        root.querySelector('#btn-cancel-export-modal')?.addEventListener('click', closeExportModal);
+        portal.querySelector('#export-config-overlay')?.addEventListener('click', (e) => {
+            if (e.target.id === 'export-config-overlay') closeExportModal();
+        });
+        portal.querySelector('#btn-close-export-modal')?.addEventListener('click', closeExportModal);
+        portal.querySelector('#btn-cancel-export-modal')?.addEventListener('click', closeExportModal);
 
-        root.querySelectorAll('[data-export-format]').forEach((btn) => {
+        portal.querySelectorAll('[data-export-format]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 state.exportModal.format = btn.getAttribute('data-export-format');
                 render();
             });
         });
 
-        root.querySelectorAll('[data-export-scope]').forEach((btn) => {
+        portal.querySelectorAll('[data-export-scope]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 state.exportModal.scope = btn.getAttribute('data-export-scope');
                 render();
             });
         });
 
-        root.querySelectorAll('[data-export-preset]').forEach((btn) => {
+        portal.querySelectorAll('[data-export-preset]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const preset = btn.getAttribute('data-export-preset');
                 const allCols = getAvailableExportColumns(form);
@@ -3847,7 +4467,7 @@ function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) 
             });
         });
 
-        root.querySelectorAll('[data-export-col-toggle]').forEach((chk) => {
+        portal.querySelectorAll('[data-export-col-toggle]').forEach((chk) => {
             chk.addEventListener('change', () => {
                 const key = chk.getAttribute('data-export-col-toggle');
                 if (chk.checked) state.exportModal.selectedKeys.add(key);
@@ -3857,7 +4477,7 @@ function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) 
             });
         });
 
-        root.querySelectorAll('[data-export-col-move]').forEach((btn) => {
+        portal.querySelectorAll('[data-export-col-move]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const key = btn.getAttribute('data-export-col-move');
                 const dir = btn.getAttribute('data-dir');
@@ -3873,12 +4493,12 @@ function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) 
             });
         });
 
-        root.querySelector('#btn-confirm-custom-export')?.addEventListener('click', () => {
+        portal.querySelector('#btn-confirm-custom-export')?.addEventListener('click', () => {
             executeCustomExport(form, filtered);
         });
     }
 
-    // Bind Email Studio Modal Events
+    // Bind Email Studio Modal Events (inside portal)
     if (state.emailModal?.open) {
         const em = state.emailModal;
         const closeEmailStudio = () => {
@@ -3886,17 +4506,20 @@ function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) 
             state.emailModal = null;
             render();
         };
-        root.querySelector('#btn-close-email-studio')?.addEventListener('click', closeEmailStudio);
-        root.querySelector('#btn-cancel-email-studio')?.addEventListener('click', closeEmailStudio);
+        portal.querySelector('#email-studio-overlay')?.addEventListener('click', (e) => {
+            if (e.target.id === 'email-studio-overlay') closeEmailStudio();
+        });
+        portal.querySelector('#btn-close-email-studio')?.addEventListener('click', closeEmailStudio);
+        portal.querySelector('#btn-cancel-email-studio')?.addEventListener('click', closeEmailStudio);
 
-        root.querySelectorAll('[data-email-target]').forEach((btn) => {
+        portal.querySelectorAll('[data-email-target]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 em.targetMode = btn.getAttribute('data-email-target');
                 render();
             });
         });
 
-        root.querySelectorAll('[data-email-recip-toggle]').forEach((chk) => {
+        portal.querySelectorAll('[data-email-recip-toggle]').forEach((chk) => {
             chk.addEventListener('change', () => {
                 const subId = chk.getAttribute('data-email-recip-toggle');
                 if (chk.checked) em.excludedSubIds.delete(subId);
@@ -3905,19 +4528,19 @@ function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) 
             });
         });
 
-        root.querySelectorAll('[data-email-preview-pick]').forEach((btn) => {
+        portal.querySelectorAll('[data-email-preview-pick]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 em.previewSubId = btn.getAttribute('data-email-preview-pick');
                 render();
             });
         });
 
-        root.querySelector('#email-preview-recipient-select')?.addEventListener('change', (e) => {
+        portal.querySelector('#email-preview-recipient-select')?.addEventListener('change', (e) => {
             em.previewSubId = e.target.value;
             render();
         });
 
-        root.querySelectorAll('[data-email-preset]').forEach((btn) => {
+        portal.querySelectorAll('[data-email-preset]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const key = btn.getAttribute('data-email-preset');
                 const presets = getEmailPresetsForForm(form);
@@ -3935,17 +4558,17 @@ function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) 
         });
 
         // Track focused input so merge tag chips insert at cursor position
-        root.querySelectorAll('[data-merge-target="true"]').forEach((inp) => {
+        portal.querySelectorAll('[data-merge-target="true"]').forEach((inp) => {
             inp.addEventListener('focus', () => {
                 em.activeInputId = inp.id;
             });
         });
 
         const bindLiveField = (selector, stateProp) => {
-            const el = root.querySelector(selector);
+            const el = portal.querySelector(selector);
             el?.addEventListener('input', (e) => {
                 em[stateProp] = e.target.value;
-                refreshEmailLivePreviewOnly(root, form, filtered);
+                refreshEmailLivePreviewOnly(portal, form, filtered);
             });
         };
         bindLiveField('#email-studio-subject', 'subject');
@@ -3955,11 +4578,11 @@ function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) 
         bindLiveField('#email-studio-cta-label', 'ctaLabel');
         bindLiveField('#email-studio-cta-url', 'ctaUrl');
 
-        root.querySelectorAll('[data-insert-merge-tag]').forEach((btn) => {
+        portal.querySelectorAll('[data-insert-merge-tag]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const tag = btn.getAttribute('data-insert-merge-tag') || '';
                 const targetId = em.activeInputId || 'email-studio-body';
-                const inp = root.querySelector(`#${CSS.escape(targetId)}`) || root.querySelector('#email-studio-body');
+                const inp = portal.querySelector(`#${CSS.escape(targetId)}`) || portal.querySelector('#email-studio-body');
                 if (!inp) return;
 
                 const start = typeof inp.selectionStart === 'number' ? inp.selectionStart : inp.value.length;
@@ -3981,16 +4604,16 @@ function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) 
                 inp.focus();
                 const cursor = start + tag.length;
                 inp.setSelectionRange(cursor, cursor);
-                refreshEmailLivePreviewOnly(root, form, filtered);
+                refreshEmailLivePreviewOnly(portal, form, filtered);
             });
         });
 
-        root.querySelector('#email-studio-include-summary')?.addEventListener('change', (e) => {
+        portal.querySelector('#email-studio-include-summary')?.addEventListener('change', (e) => {
             em.includeSummaryBox = e.target.checked;
             render();
         });
 
-        root.querySelectorAll('[data-summary-field-toggle]').forEach((chk) => {
+        portal.querySelectorAll('[data-summary-field-toggle]').forEach((chk) => {
             chk.addEventListener('change', () => {
                 const fid = chk.getAttribute('data-summary-field-toggle');
                 if (chk.checked && !em.summaryFieldIds.includes(fid)) {
@@ -4002,12 +4625,12 @@ function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) 
             });
         });
 
-        root.querySelector('#btn-toggle-brevo-config')?.addEventListener('click', () => {
+        portal.querySelector('#btn-toggle-brevo-config')?.addEventListener('click', () => {
             em.showBrevoConfig = !em.showBrevoConfig;
             render();
         });
 
-        root.querySelector('#email-brevo-api-key')?.addEventListener('input', (e) => {
+        portal.querySelector('#email-brevo-api-key')?.addEventListener('input', (e) => {
             em.brevoApiKey = e.target.value.trim();
             try {
                 localStorage.setItem('zdc_brevo_api_key', em.brevoApiKey);
@@ -4016,7 +4639,7 @@ function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) 
             }
         });
 
-        root.querySelector('#email-brevo-sender-email')?.addEventListener('input', (e) => {
+        portal.querySelector('#email-brevo-sender-email')?.addEventListener('input', (e) => {
             em.brevoSenderEmail = e.target.value.trim();
             try {
                 localStorage.setItem('zdc_brevo_sender_email', em.brevoSenderEmail);
@@ -4025,9 +4648,9 @@ function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) 
             }
         });
 
-        root.querySelector('#btn-save-brevo-key')?.addEventListener('click', () => {
-            const keyInput = root.querySelector('#email-brevo-api-key');
-            const senderInput = root.querySelector('#email-brevo-sender-email');
+        portal.querySelector('#btn-save-brevo-key')?.addEventListener('click', () => {
+            const keyInput = portal.querySelector('#email-brevo-api-key');
+            const senderInput = portal.querySelector('#email-brevo-sender-email');
             if (keyInput) em.brevoApiKey = keyInput.value.trim();
             if (senderInput && senderInput.value.trim()) em.brevoSenderEmail = senderInput.value.trim();
             if (!em.brevoApiKey) {
@@ -4046,7 +4669,7 @@ function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) 
             render();
         });
 
-        root.querySelector('#btn-copy-preview-html')?.addEventListener('click', () => {
+        portal.querySelector('#btn-copy-preview-html')?.addEventListener('click', () => {
             const targetEntries = getEmailCampaignTargetSubmissions(form, filtered);
             const entry = targetEntries.find((e) => e.sub.id === em.previewSubId) || targetEntries[0];
             if (!entry) return;
@@ -4067,7 +4690,7 @@ function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) 
             copyText(rendered.html, `Copied personalized HTML for ${rendered.recipientName}`);
         });
 
-        root.querySelector('#btn-open-gmail-compose')?.addEventListener('click', () => {
+        portal.querySelector('#btn-open-gmail-compose')?.addEventListener('click', () => {
             const targetEntries = getEmailCampaignTargetSubmissions(form, filtered);
             const entry = targetEntries.find((e) => e.sub.id === em.previewSubId) || targetEntries[0];
             if (!entry) return;
@@ -4086,23 +4709,165 @@ function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) 
                 siteOrigin: window.location.origin
             });
             const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(rendered.recipientEmail)}&su=${encodeURIComponent(rendered.subject)}&body=${encodeURIComponent(rendered.plainText)}`;
-            const a = document.createElement('a');
-            a.href = gmailUrl;
-            a.target = '_blank';
-            a.rel = 'noopener noreferrer';
-            a.click();
+            openExternalUrl(gmailUrl);
         });
 
-        root.querySelector('#btn-download-mail-merge-pack')?.addEventListener('click', () => {
+        portal.querySelector('#btn-download-mail-merge-pack')?.addEventListener('click', () => {
             downloadPersonalizedHtmlPack(form, filtered);
         });
 
-        root.querySelector('#btn-send-personalized-emails')?.addEventListener('click', () => {
+        portal.querySelector('#btn-send-personalized-emails')?.addEventListener('click', () => {
             executeEmailCampaignSend(form, filtered);
         });
     }
 
-    // Inspector modal
+    // Bind WhatsApp Automation Studio Modal Events (inside portal)
+    if (state.whatsappModal?.open) {
+        const wm = state.whatsappModal;
+        const closeWaStudio = () => {
+            state.whatsappModal = null;
+            render();
+        };
+        portal.querySelector('#whatsapp-studio-overlay')?.addEventListener('click', (e) => {
+            if (e.target.id === 'whatsapp-studio-overlay') closeWaStudio();
+        });
+        portal.querySelector('#btn-close-wa-studio')?.addEventListener('click', closeWaStudio);
+        portal.querySelector('#btn-cancel-wa-studio')?.addEventListener('click', closeWaStudio);
+
+        portal.querySelectorAll('[data-wa-target]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                wm.targetMode = btn.getAttribute('data-wa-target');
+                render();
+            });
+        });
+
+        portal.querySelector('#wa-studio-cc')?.addEventListener('input', (e) => {
+            wm.countryCode = e.target.value.replace(/\D/g, '') || '20';
+            if (wm.pinned) {
+                savePinnedWhatsAppConfig(form.id, { pinned: true, message: wm.message, countryCode: wm.countryCode });
+            }
+            render();
+            const inp = getOrCreateFormsModalPortal().querySelector('#wa-studio-cc');
+            if (inp) {
+                inp.focus();
+                inp.setSelectionRange(inp.value.length, inp.value.length);
+            }
+        });
+
+        portal.querySelectorAll('[data-wa-preset]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const key = btn.getAttribute('data-wa-preset');
+                const presets = getDefaultWhatsAppPresets(form);
+                if (!presets[key]) return;
+                wm.presetKey = key;
+                wm.message = presets[key].message;
+                render();
+            });
+        });
+
+        portal.querySelector('#wa-studio-message')?.addEventListener('input', (e) => {
+            wm.message = e.target.value;
+            wm.presetKey = 'custom';
+            refreshWhatsAppLivePreviewOnly(portal, form, filtered);
+        });
+
+        portal.querySelectorAll('[data-wa-insert-tag]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const tag = btn.getAttribute('data-wa-insert-tag') || '';
+                const ta = portal.querySelector('#wa-studio-message');
+                if (!ta) return;
+                const start = typeof ta.selectionStart === 'number' ? ta.selectionStart : ta.value.length;
+                const end = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : ta.value.length;
+                const nextVal = ta.value.slice(0, start) + tag + ta.value.slice(end);
+                ta.value = nextVal;
+                wm.message = nextVal;
+                wm.presetKey = 'custom';
+                ta.focus();
+                const cursor = start + tag.length;
+                ta.setSelectionRange(cursor, cursor);
+                refreshWhatsAppLivePreviewOnly(portal, form, filtered);
+            });
+        });
+
+        portal.querySelector('#btn-wa-pin-template')?.addEventListener('click', () => {
+            if (!String(wm.message || '').trim()) {
+                notify('Write a WhatsApp message template before pinning.', 'error');
+                return;
+            }
+            wm.pinned = true;
+            savePinnedWhatsAppConfig(form.id, {
+                pinned: true,
+                message: wm.message,
+                countryCode: wm.countryCode
+            });
+            notify('WhatsApp template pinned! All 1-click WhatsApp buttons will auto-fill this personalized message.', 'success');
+            render();
+        });
+
+        portal.querySelector('#btn-wa-unpin-template')?.addEventListener('click', () => {
+            wm.pinned = false;
+            savePinnedWhatsAppConfig(form.id, {
+                pinned: false,
+                message: wm.message,
+                countryCode: wm.countryCode
+            });
+            notify('Template unpinned. Direct WhatsApp buttons will open blank chat.', 'success');
+            render();
+        });
+
+        portal.querySelector('#wa-preview-recipient-select')?.addEventListener('change', (e) => {
+            wm.previewSubId = e.target.value;
+            render();
+        });
+
+        portal.querySelectorAll('[data-wa-preview-pick]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                wm.previewSubId = btn.getAttribute('data-wa-preview-pick');
+                render();
+            });
+        });
+
+        portal.querySelector('#btn-wa-copy-preview')?.addEventListener('click', () => {
+            const entries = getWhatsAppTargetSubmissions(form, filtered);
+            const entry = entries.find((e) => e.sub.id === wm.previewSubId) || entries.find((e) => e.hasPhone) || entries[0];
+            if (!entry) return;
+            const resolved = interpolateEmailTemplate(wm.message, form, entry.sub);
+            copyText(resolved, `Copied personalized WhatsApp message for ${entry.contact.name}`);
+        });
+
+        portal.querySelector('#btn-wa-open-preview')?.addEventListener('click', () => {
+            const entries = getWhatsAppTargetSubmissions(form, filtered).filter((e) => e.hasPhone);
+            const entry = entries.find((e) => e.sub.id === wm.previewSubId) || entries[0];
+            if (!entry) return;
+            if (launchDirectWhatsAppForSubmission(form, entry.sub, wm.message, wm.countryCode)) {
+                render();
+            }
+        });
+
+        portal.querySelectorAll('[data-wa-queue-send]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const subId = btn.getAttribute('data-wa-queue-send');
+                const sub = state.submissions.find((s) => s.id === subId);
+                if (!sub) return;
+                wm.previewSubId = sub.id;
+                if (launchDirectWhatsAppForSubmission(form, sub, wm.message, wm.countryCode)) {
+                    render();
+                }
+            });
+        });
+
+        portal.querySelector('#btn-wa-send-next')?.addEventListener('click', () => {
+            const reachable = getWhatsAppTargetSubmissions(form, filtered).filter((e) => e.hasPhone);
+            const nextUnsent = reachable.find((e) => !e.isSent);
+            if (!nextUnsent) return;
+            wm.previewSubId = nextUnsent.sub.id;
+            if (launchDirectWhatsAppForSubmission(form, nextUnsent.sub, wm.message, wm.countryCode)) {
+                render();
+            }
+        });
+    }
+
+    // Inspector modal open trigger (on page table/cards)
     root.querySelectorAll('[data-inspect-sub]').forEach((btn) => {
         btn.addEventListener('click', () => {
             const sub = state.submissions.find((s) => s.id === btn.getAttribute('data-inspect-sub'));
@@ -4113,63 +4878,97 @@ function bindResponsesEvents(root, form, fields, filtered, analytics, shareUrl) 
         });
     });
 
-    const closeInsp = () => {
-        state.inspectingSubmission = null;
-        render();
-    };
-    root.querySelector('#btn-close-inspector')?.addEventListener('click', closeInsp);
-    root.querySelector('#btn-cancel-inspector')?.addEventListener('click', closeInsp);
-    root.querySelector('#btn-inspector-email-sub')?.addEventListener('click', () => {
-        if (state.inspectingSubmission) {
-            const subId = state.inspectingSubmission.id;
+    // Bind Inspector Modal Events (inside portal)
+    if (state.inspectingSubmission) {
+        const closeInsp = () => {
             state.inspectingSubmission = null;
-            openEmailCampaignModal(form, { singleSubId: subId });
-        }
-    });
-    root.querySelector('#btn-print-single-sub')?.addEventListener('click', () => {
-        if (state.inspectingSubmission) {
-            triggerPrintReport(form, fields, [], state.inspectingSubmission);
-        }
-    });
+            render();
+        };
+        portal.querySelector('#submission-inspector-overlay')?.addEventListener('click', (e) => {
+            if (e.target.id === 'submission-inspector-overlay') closeInsp();
+        });
+        portal.querySelector('#btn-close-inspector')?.addEventListener('click', closeInsp);
+        portal.querySelector('#btn-cancel-inspector')?.addEventListener('click', closeInsp);
+        portal.querySelector('#btn-copy-inspector-id')?.addEventListener('click', () => {
+            if (state.inspectingSubmission?.id) {
+                copyText(state.inspectingSubmission.id, 'Submission ID copied');
+            }
+        });
+        portal.querySelector('#btn-inspector-copy-sub')?.addEventListener('click', () => {
+            if (state.inspectingSubmission) {
+                const contact = resolveSubmissionContact(form, state.inspectingSubmission);
+                copyText(
+                    formatSubmissionForCopy(form, state.inspectingSubmission),
+                    `Copied full response data for ${contact.name || 'respondent'}`
+                );
+            }
+        });
+        portal.querySelector('#btn-inspector-wa-sub')?.addEventListener('click', () => {
+            if (state.inspectingSubmission) {
+                if (launchDirectWhatsAppForSubmission(form, state.inspectingSubmission)) {
+                    render();
+                }
+            }
+        });
+        portal.querySelector('#btn-inspector-wa-studio')?.addEventListener('click', () => {
+            if (state.inspectingSubmission) {
+                const subId = state.inspectingSubmission.id;
+                state.inspectingSubmission = null;
+                openWhatsAppStudioModal(form, { singleSubId: subId });
+            }
+        });
+        portal.querySelector('#btn-inspector-email-sub')?.addEventListener('click', () => {
+            if (state.inspectingSubmission) {
+                const subId = state.inspectingSubmission.id;
+                state.inspectingSubmission = null;
+                openEmailCampaignModal(form, { singleSubId: subId });
+            }
+        });
+        portal.querySelector('#btn-print-single-sub')?.addEventListener('click', () => {
+            if (state.inspectingSubmission) {
+                triggerPrintReport(form, fields, [], state.inspectingSubmission);
+            }
+        });
 
-    root.querySelector('#btn-save-review')?.addEventListener('click', async () => {
-        const sub = state.inspectingSubmission;
-        if (!sub) return;
-        const newStatus = root.querySelector('#insp-review-status')?.value || 'pending';
-        const notes = root.querySelector('#insp-review-notes')?.value || '';
-        const shouldNotify = root.querySelector('#insp-notify-user')?.checked;
+        portal.querySelector('#btn-save-review')?.addEventListener('click', async () => {
+            const sub = state.inspectingSubmission;
+            if (!sub) return;
+            const newStatus = portal.querySelector('#insp-review-status')?.value || 'pending';
+            const notes = portal.querySelector('#insp-review-notes')?.value || '';
+            const shouldNotify = portal.querySelector('#insp-notify-user')?.checked;
 
-        const { data: userRes } = await supabase.auth.getUser();
-        const { error } = await supabase
-            .from('form_submissions')
-            .update({
-                review_status: newStatus,
-                review_notes: notes,
-                reviewed_by: userRes?.user?.id || null,
-                reviewed_at: new Date().toISOString()
-            })
-            .eq('id', sub.id);
+            const { data: userRes } = await supabase.auth.getUser();
+            const { error } = await supabase
+                .from('form_submissions')
+                .update({
+                    review_status: newStatus,
+                    review_notes: notes,
+                    reviewed_by: userRes?.user?.id || null,
+                    reviewed_at: new Date().toISOString()
+                })
+                .eq('id', sub.id);
 
-        if (error) {
-            notify(`Failed to save decision: ${error.message}`, 'error');
-            return;
-        }
+            if (error) {
+                notify(`Failed to save decision: ${error.message}`, 'error');
+                return;
+            }
 
-        if (shouldNotify && sub.respondent_user_id && (newStatus === 'accepted' || newStatus === 'rejected')) {
-            await supabase.from('system_notifications').insert([{
-                title: `Form Submission ${newStatus === 'accepted' ? 'Accepted' : 'Reviewed'}: ${form.title}`,
-                content: notes
-                    ? `Your submission for "${form.title}" has been marked as ${newStatus.toUpperCase()}. Reviewer note: ${notes}`
-                    : `Your submission for "${form.title}" has been marked as ${newStatus.toUpperCase()}.`,
-                type: newStatus === 'accepted' ? 'achievement' : 'warning',
-                target_leader_id: sub.respondent_user_id
-            }]);
-        }
+            if (shouldNotify && sub.respondent_user_id && (newStatus === 'accepted' || newStatus === 'rejected')) {
+                await supabase.from('system_notifications').insert([{
+                    title: `Form Submission ${newStatus === 'accepted' ? 'Accepted' : 'Reviewed'}: ${form.title}`,
+                    content: notes
+                        ? `Your submission for "${form.title}" has been marked as ${newStatus.toUpperCase()}. Reviewer note: ${notes}`
+                        : `Your submission for "${form.title}" has been marked as ${newStatus.toUpperCase()}.`,
+                    type: newStatus === 'accepted' ? 'achievement' : 'warning',
+                    target_leader_id: sub.respondent_user_id
+                }]);
+            }
 
-        notify('Review decision saved', 'success');
-        state.inspectingSubmission = null;
-        await fetchFormSubmissions(form.id);
-    });
+            notify('Review decision saved', 'success');
+            state.inspectingSubmission = null;
+            await fetchFormSubmissions(form.id);
+        });
+    }
 
     // Mount Chart.js visualizations in Analytics tab
     if (state.responsesTab === 'analytics' && typeof window.Chart !== 'undefined') {
